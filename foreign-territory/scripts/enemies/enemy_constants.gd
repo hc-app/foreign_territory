@@ -37,7 +37,7 @@ static func hearts_to_damage(hearts: float) -> float:
 	return hearts * HEART
 
 
-# returns the difficulty multiplier for health, damage and rewards at a given depth
+# returns difficulty multiplier for health, damage and rewards at a given depth
 static func get_level_scalar(floor_number: int, room_number: int) -> float:
 	var level_depth := maxf(0.0, float(floor_number - 1))
 	var room_depth := maxf(0.0, float(room_number - 1))

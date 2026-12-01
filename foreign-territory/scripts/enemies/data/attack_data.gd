@@ -9,7 +9,7 @@ class_name AttackData
 @export_range(0.0, 3.0, 0.05) var windup_time: float = 0.3
 # window where hitbox is live, projectile is released
 @export_range(0.0, 3.0, 0.05) var active_time: float = 0.1
-# punish window missed atk
+# punish window if atk misses
 @export_range(0.0, 3.0, 0.05) var recover_time: float = 0.4
 @export_range(0.0, 20.0, 0.1) var cooldown: float = 3.0
 
@@ -31,16 +31,13 @@ class_name AttackData
 #@export var windup_sfx: AudioStream
 #@export var attack_sfx: AudioStream
 
-
 # returns state the machine enters to execute attack, but subclasses override
 func get_attack_state() -> StringName:
 	return &"attack"
 
-
 # returns trigger range in pixels
 func get_range() -> float:
 	return EnemyConstants.tiles_to_pixels(range_tiles)
-
 
 # returns closest distance this attack should start from
 func get_minimum_range() -> float:
@@ -50,11 +47,9 @@ func get_minimum_range() -> float:
 func is_in_range(distance_pixels: float) -> bool:
 	return distance_pixels <= get_range() and distance_pixels >= get_minimum_range()
 
-
 # returns damage in HealthComponent units after depth scaling
 func resolve_damage(difficulty_scalar: float = 1.0) -> float:
 	return EnemyConstants.hearts_to_damage(damage_hearts) * difficulty_scalar
-
 
 # returns how long full windup will be, active and recover sequence takes
 func get_total_time() -> float:
