@@ -67,20 +67,20 @@ func _draw() -> void:
 		draw_arc(to_local(_gravity_position), radius, 0.0, TAU, 48, Color(0.68, 0.49, 1.0, 0.65), 3.0)
 
 
-# adds a new fixed-rarity relic or increases the level of an owned relic
-func add_relic(relic_id: String) -> bool:
+# adds a new relic with its rolled rarity or increases the level of an owned relic
+func add_relic(relic_id: String, rarity: String = "common") -> bool:
 	var entry := GameCatalog.find_entry(GameCatalog.RELICS, relic_id)
 	if entry.is_empty():
 		return false
 	var previous_bonus := _extra_dash_bonus() if relic_id == "extra_dash" else 0
 	if relic_ids.has(relic_id):
-		if get_level(relic_id) >= GameCatalog.MAX_RELIC_LEVEL:
+		if get_level(relic_id) >= int(entry.get("max_level", GameCatalog.MAX_RELIC_LEVEL)):
 			return false
 		relic_levels[relic_id] = get_level(relic_id) + 1
 	else:
 		relic_ids.append(relic_id)
 		relic_levels[relic_id] = 1
-		relic_rarities[relic_id] = str(entry["rarity"])
+		relic_rarities[relic_id] = rarity
 	if relic_id == "extra_dash":
 		var added_charges := _extra_dash_bonus() - previous_bonus
 		player.max_dash_charges += added_charges
@@ -95,7 +95,7 @@ func get_level(relic_id: String) -> int:
 	return int(relic_levels.get(relic_id, 0))
 
 
-# returns the fixed rarity assigned to a relic's effect
+# returns the rarity assigned when the relic was acquired
 func get_rarity(relic_id: String) -> String:
 	return str(relic_rarities.get(relic_id, "common"))
 
@@ -104,7 +104,7 @@ func get_rarity(relic_id: String) -> String:
 func get_power(relic_id: String) -> float:
 	if not relic_ids.has(relic_id):
 		return 0.0
-	return 1.0 + 0.3 * float(get_level(relic_id) - 1)
+	return (1.0 + 0.3 * float(get_level(relic_id) - 1)) * (1.0 + 0.25 * (GameCatalog.rarity_scale(get_rarity(relic_id)) - 1.0))
 
 
 # calculates additional dash charges granted by the reserve thruster

@@ -140,7 +140,8 @@ func show_reward(kind: String, options: Array[Dictionary]) -> void:
 		var rarity := str(entry.get("rarity", "common"))
 		var rarity_entry := GameCatalog.find_entry(GameCatalog.RARITIES, rarity)
 		var rarity_name := str(rarity_entry.get("name", "Common"))
-		button.text = "%s — %s\n%s" % [rarity_name, entry["name"], entry["description"]]
+		var archetype := str(entry.get("archetype", ""))
+		button.text = "%s — %s\n%s%s" % [rarity_name, entry["name"], (archetype + ": ") if not archetype.is_empty() else "", entry["description"]]
 		var color := GameCatalog.rarity_color(rarity)
 		for theme_color in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 			button.add_theme_color_override(theme_color, color)

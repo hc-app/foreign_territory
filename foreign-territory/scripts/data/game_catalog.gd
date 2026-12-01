@@ -2,6 +2,7 @@ extends RefCounted
 class_name GameCatalog
 
 const MAX_RELIC_LEVEL = 5
+const ARCHETYPES = ["Scrap", "Engineering", "Bio", "Energy"]
 
 # all upgrades names and values are tentative/temporary for now. will require balancing, additions, and possible new names/descriptions
 const UPGRADES = [
@@ -19,20 +20,20 @@ const UPGRADES = [
 ]
 
 const RELICS = [
-	{"id": "meteor", "name": "Orbital Meteor", "rarity": "rare", "description": "Call down an area attack periodically"},
-	{"id": "extra_shot", "name": "Twin Plasma", "rarity": "common", "description": "Fire at additional nearby enemies"},
-	{"id": "aura", "name": "Radiation Field", "rarity": "uncommon", "description": "Damage nearby enemies periodically"},
-	{"id": "dash_shield", "name": "Reactive Barrier", "rarity": "uncommon", "description": "Gain temporary shield when dashing"},
-	{"id": "extra_dash", "name": "Reserve Thruster", "rarity": "rare", "description": "Increase the number of dash charges"},
-	{"id": "piercing_shot", "name": "Railgun", "rarity": "legendary", "description": "Pierce enemies, prioritize high-health targets, and gain +50% crit chance"},
-	{"id": "burn", "name": "Incendiary Core", "rarity": "uncommon", "description": "Apply burning damage over time with attacks"},
-	{"id": "porcupine", "name": "Porcupine", "rarity": "rare", "description": "Release spikes after taking a hit, with a 5-second cooldown"},
-	{"id": "metallokinesis", "name": "Metallokinesis", "rarity": "legendary", "description": "Orbit scrap metal that damages nearby enemies"},
-	{"id": "chain_lightning", "name": "Chain Lightning", "rarity": "rare", "description": "Hits can chain lightning to nearby enemies"},
-	{"id": "armor_breaker", "name": "Armor Breaker", "rarity": "uncommon", "description": "Attacks damage enemy armor much faster"},
-	{"id": "gravity_well", "name": "Gravity Well", "rarity": "rare", "description": "Periodically pull enemies into a localized field"},
-	{"id": "emergency_repairs", "name": "Emergency Repairs", "rarity": "uncommon", "description": "Recover health after clearing a combat room"},
-	{"id": "scrap_collector", "name": "Scrap Collector", "rarity": "common", "description": "Collect nearby pickups from farther away"},
+	{"id": "meteor", "archetype": "Engineering", "rank": 0, "name": "Orbital Meteor", "rarity": "rare", "description": "Call down an area attack periodically"},
+	{"id": "extra_shot", "archetype": "Energy", "rank": 0, "name": "Twin Plasma", "rarity": "common", "description": "Fire at additional nearby enemies"},
+	{"id": "aura", "archetype": "Energy", "rank": 0, "name": "Radiation Field", "rarity": "uncommon", "description": "Damage nearby enemies periodically"},
+	{"id": "dash_shield", "archetype": "Energy", "rank": 0, "name": "Reactive Barrier", "rarity": "uncommon", "description": "Gain temporary shield when dashing"},
+	{"id": "extra_dash", "archetype": "Scrap", "rank": 0, "name": "Reserve Thruster", "rarity": "rare", "description": "Increase the number of dash charges"},
+	{"id": "piercing_shot", "archetype": "Energy", "rank": 2, "name": "Railgun", "rarity": "legendary", "description": "Pierce enemies, prioritize high-health targets, and gain +50% crit chance"},
+	{"id": "burn", "archetype": "Energy", "rank": 0, "name": "Incendiary Core", "rarity": "uncommon", "description": "Apply burning damage over time with attacks"},
+	{"id": "porcupine", "archetype": "Scrap", "rank": 2, "name": "Porcupine", "rarity": "rare", "description": "Release spikes after taking a hit, with a 5-second cooldown"},
+	{"id": "metallokinesis", "archetype": "Scrap", "rank": 5, "name": "Metallokinesis", "rarity": "legendary", "description": "Orbit scrap metal that damages nearby enemies"},
+	{"id": "chain_lightning", "archetype": "Energy", "rank": 0, "name": "Chain Lightning", "rarity": "rare", "description": "Hits can chain lightning to nearby enemies"},
+	{"id": "armor_breaker", "archetype": "Scrap", "rank": 0, "name": "Armor Breaker", "rarity": "uncommon", "description": "Attacks damage enemy armor much faster"},
+	{"id": "gravity_well", "archetype": "Energy", "rank": 2, "name": "Gravity Well", "rarity": "rare", "description": "Periodically pull enemies into a localized field"},
+	{"id": "emergency_repairs", "archetype": "Bio", "rank": 0, "name": "Emergency Repairs", "rarity": "uncommon", "description": "Recover health after clearing a combat room"},
+	{"id": "scrap_collector", "archetype": "Scrap", "rank": 0, "name": "Scrap Collector", "rarity": "common", "description": "Collect nearby pickups from farther away"},
 ]
 
 const RARITIES = [
@@ -75,34 +76,35 @@ static func pick_options(entries: Array, count: int, excluded: Array[String] = [
 	return chosen
 
 
-# picks distinct relics using their fixed rarity and the player's luck
-static func pick_relic_options(count: int, excluded: Array[String], luck: float) -> Array[Dictionary]:
-	var pool: Array[Dictionary] = []
-	for entry in RELICS:
-		if not excluded.has(str(entry["id"])):
-			pool.append(entry)
-	var chosen: Array[Dictionary] = []
-	while not pool.is_empty() and chosen.size() < count:
-		var total := 0.0
-		var weights: Array[float] = []
-		for entry in pool:
-			var rank := 0
-			for index in range(RARITIES.size()):
-				if RARITIES[index]["id"] == entry["rarity"]:
-					rank = index
-					break
-			var weight := float(RARITIES[rank]["weight"]) * (1.0 + maxf(0.0, luck) * 0.12 * float(rank))
-			weights.append(weight)
-			total += weight
-		var roll := randf() * total
-		var selected := pool.size() - 1
-		for index in range(pool.size()):
-			roll -= weights[index]
-			if roll <= 0.0:
-				selected = index
-				break
-		chosen.append(pool.pop_at(selected))
-	return chosen
+# checks archetype rank and mechanical dependencies before offering a relic
+static func relic_eligible(entry: Dictionary, ranks: Dictionary, owned: Dictionary) -> bool:
+	if int(ranks.get(entry["archetype"], 0)) < int(entry["rank"]):
+		return false
+	for required in entry.get("requires", []):
+		if int(owned.get(required, 0)) == 0:
+			return false
+	var secondary := str(entry.get("secondary", ""))
+	return secondary.is_empty() or int(ranks.get(secondary, 0)) >= 3
+
+
+# picks a relic with a bias toward invested archetypes while retaining an unrestricted slot
+static func pick_relic_option(pool: Array[Dictionary], ranks: Dictionary, focused: bool) -> Dictionary:
+	if pool.is_empty():
+		return {}
+	var total := 0.0
+	var weights: Array[float] = []
+	for entry in pool:
+		var weight := 1.0
+		if focused:
+			weight += minf(4.0, float(ranks.get(entry["archetype"], 0)) * 0.5)
+		weights.append(weight)
+		total += weight
+	var roll := randf() * total
+	for index in range(pool.size()):
+		roll -= weights[index]
+		if roll < 0.0:
+			return pool.pop_at(index)
+	return pool.pop_back()
 
 
 # increases drop chances with luck while keeping the result below certainty
