@@ -65,14 +65,12 @@ func resolve_armor(floor_number: int, room_number: int, tier_multiplier: float =
 		return 0.0
 	return resolve_health(floor_number, room_number, tier_multiplier) * armor_fraction
 
-
 # returns contact damage in HealthComponent units for a given depth and tier
 func resolve_contact_damage(floor_number: int, room_number: int, tier_multiplier: float = 1.0) -> float:
 	if contact_damage_hearts <= 0.0:
 		return 0.0
 	var scalar := EnemyConstants.get_level_scalar(floor_number, room_number)
 	return EnemyConstants.hearts_to_damage(contact_damage_hearts) * scalar * tier_multiplier
-
 
 # returns move speed with a capped depth bonus so late enemies stay dodgeable
 func resolve_move_speed(floor_number: int, room_number: int, tier_multiplier: float = 1.0) -> float:
@@ -104,23 +102,18 @@ func roll_pack_size() -> int:
 	var low := maxi(1, pack_size.x)
 	var high := maxi(low, pack_size.y)
 	return randi_range(low, high)
-
-
 # returns attack with given id, or null when this type has none
 func find_attack(attack_id: StringName) -> AttackData:
 	for attack in attacks:
 		if attack != null and attack.id == attack_id:
 			return attack
 	return null
-
-
 # returns first attack in priority order whose range brackets distance
 func select_attack(distance_pixels: float)-> AttackData:
 	for attack in attacks:
 		if attack != null and attack.is_in_range(distance_pixels):
 			return attack
 	return null
-
 
 # returns longest attack range in pixels, used to size chase stop distance
 func get_longest_attack_range() -> float:
@@ -129,15 +122,12 @@ func get_longest_attack_range() -> float:
 		if attack != null:
 			longest = maxf(longest, attack.get_range())
 	return longest
-
-
 # creates an unconfigured instance of this enemy's scene
 func spawn() -> Node2D:
 	if scene == null:
 		push_error("EnemyData '%s' has no scene assigned" % id)
 		return null
 	return scene.instantiate() as Node2D
-
 
 # returns a list of authoring mistakes, empty when resource is usable
 func validate() -> PackedStringArray:
