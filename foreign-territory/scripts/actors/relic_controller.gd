@@ -115,6 +115,9 @@ func add_relic(relic_id: String, rarity: String = "common") -> bool:
 		var added_charges := _extra_dash_bonus() - previous_bonus
 		player.max_dash_charges += added_charges
 		player.dash_charges += added_charges
+	if relic_id == "shield_conversion" and get_level(relic_id) == 1:
+		player.health_component.add_shield_capacity(2.0)
+		_last_shield = player.health_component.shield
 	if relic_id == "reinforced_plating":
 		armor_capacity = 4.0 * get_power(relic_id)
 		armor_durability += armor_capacity - previous_armor
@@ -154,7 +157,7 @@ func get_power(relic_id: String) -> float:
 func _extra_dash_bonus() -> int:
 	if not relic_ids.has("extra_dash"):
 		return 0
-	return 1 + int(floor(float(get_level("extra_dash") - 1) / 2.0))
+	return 1 + int(floor(float(get_level("extra_dash") - 1) / 2.0)) + (1 if get_rarity("extra_dash") == "legendary" else 0)
 
 
 # fires extra shots at the next closest enemy instead of angling off-target
@@ -169,7 +172,7 @@ func on_attack_fired(_target_position: Vector2) -> void:
 	var targets := player.basic_attack.get_nearest_enemies()
 	if targets.is_empty():
 		return
-	var additional := mini(5, get_level("extra_shot"))
+	var additional := mini(5, get_level("extra_shot") + int(floor(GameCatalog.rarity_scale(get_rarity("extra_shot")) - 1.0)))
 	for index in range(additional):
 		var target := targets[mini(index + 1, targets.size() - 1)]
 		player.basic_attack.fire_at(target.global_position)
@@ -200,7 +203,7 @@ func on_enemy_hit(enemy: EnemyActor) -> void:
 func get_armor_damage_multiplier() -> float:
 	if not relic_ids.has("armor_breaker"):
 		return 1.0
-	return 2.5 + 0.6 * float(get_level("armor_breaker") - 1)
+	return 1.0 + (1.5 + 0.6 * float(get_level("armor_breaker") - 1)) * (1.0 + 0.25 * (GameCatalog.rarity_scale(get_rarity("armor_breaker")) - 1.0))
 
 
 # heals the player after an enemy wave is cleared
@@ -212,7 +215,7 @@ func on_room_cleared() -> void:
 	_position_initialized = false
 	_movement_charge = 0.0
 	if relic_ids.has("emergency_repairs"):
-		player.health_component.heal(1.0 + 0.7 * float(get_level("emergency_repairs") - 1))
+		player.health_component.heal((1.0 + 0.7 * float(get_level("emergency_repairs") - 1)) * (1.0 + 0.25 * (GameCatalog.rarity_scale(get_rarity("emergency_repairs")) - 1.0)))
 
 
 # returns how close a pickup can be before it is collected automatically
@@ -728,7 +731,7 @@ func describe_effect(id: String, level: int, rarity: String) -> String:
 		"kinetic_charging":
 			return "Every 500 px moved, release a 100 px pulse for %.0f%% base damage." % (70.0 * power)
 		"shield_conversion":
-			return "Every 2 shield restored, pulse for %.0f%% base damage; 1s cooldown." % (60.0 * power)
+			return "Grants +2 shield capacity on acquisition. Every 2 shield restored, pulse for %.0f%% base damage; 1s cooldown." % (60.0 * power)
 		"plasma_cascade":
 			return "Energy kills explode for %.0f%% base damage in 95 px; 0.6s cooldown." % (80.0 * power)
 		"reactor_overload":
@@ -746,13 +749,13 @@ func describe_effect(id: String, level: int, rarity: String) -> String:
 		"metabolism":
 			return "Every %.2fs, heal %.2f HP and pulse for %.0f%% base damage in 110 px." % [period, 0.5 * power, 70.0 * power]
 		"extra_shot":
-			return "Fire %d additional plasma shots at nearby enemies." % mini(5, level)
+			return "Fire %d additional plasma shots at nearby enemies." % mini(5, level + extra)
 		"aura":
 			return "Every 0.6s, damage enemies for %.0f%% base damage in %.0f px." % [45.0 * power, 88.0 + 10.0 * float(level - 1)]
 		"dash_shield":
 			return "Gain %.2f temporary shield on dash for 2s." % (2.0 * power)
 		"extra_dash":
-			return "Gain %d additional dash charges." % (1 + int(floor(float(level - 1) / 2.0)))
+			return "Gain %d additional dash charges." % (1 + int(floor(float(level - 1) / 2.0)) + (1 if rarity == "legendary" else 0))
 		"piercing_shot":
 			return "Every %.2fs, railgun pierces %d enemies for %.0f%% base damage; +50%% crit chance." % [maxf(1.2, 3.0 - 0.3 * float(level - 1)), 2 + int(floor(float(level) / 2.0)), 160.0 * power]
 		"burn":
@@ -764,11 +767,11 @@ func describe_effect(id: String, level: int, rarity: String) -> String:
 		"chain_lightning":
 			return "%.0f%% hit chance to chain to %d enemies for %.0f%% base damage; 0.6s cooldown." % [100.0 * minf(0.75, 0.22 + 0.08 * float(level - 1)), 1 + int(floor(float(level - 1) / 2.0)), 50.0 * power]
 		"armor_breaker":
-			return "Deal %.1fx damage to enemy armor durability." % (2.5 + 0.6 * float(level - 1))
+			return "Deal %.1fx damage to enemy armor durability." % (1.0 + (1.5 + 0.6 * float(level - 1)) * (1.0 + 0.25 * (GameCatalog.rarity_scale(rarity) - 1.0)))
 		"gravity_well":
 			return "Every %.2fs, pull enemies for %.2fs in a %.0f px radius." % [maxf(3.5, 7.0 - 0.6 * float(level - 1)), 2.0 + 0.25 * float(level - 1), 140.0 * power]
 		"emergency_repairs":
-			return "Heal %.2f HP after room clear." % (1.0 + 0.7 * float(level - 1))
+			return "Heal %.2f HP after room clear." % ((1.0 + 0.7 * float(level - 1)) * (1.0 + 0.25 * (GameCatalog.rarity_scale(rarity) - 1.0)))
 		"scrap_collector":
 			return "Collect pickups within %.0f px." % (24.0 + 40.0 * power)
 	return str(entry.get("description", ""))

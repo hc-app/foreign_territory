@@ -22,6 +22,7 @@ var director: WaveDirector
 var hud: GameHUD
 var ship_parts: int = 0
 var _kills_without_reward: int = 0
+var _room_augmentation_dropped: bool = false
 var _reward_queue: Array[String] = []
 var _reward_active: bool = false
 var _active_reward_kind: String = ""
@@ -82,6 +83,7 @@ func _start_run(endless_mode: bool = false) -> void:
 	_transitioning = false
 	ship_parts = 0
 	_kills_without_reward = 0
+	_room_augmentation_dropped = false
 	_reward_active = false
 	_reward_queue.clear()
 
@@ -209,6 +211,8 @@ func _on_enemy_defeated(enemy: EnemyActor, experience: int, rank: String) -> voi
 			call_deferred("_spawn_pickup", "ship_part", enemy.global_position)
 
 	var drop_kind := _roll_enemy_drop(rank)
+	if drop_kind == "relic":
+		_room_augmentation_dropped = true
 	if not drop_kind.is_empty():
 		call_deferred("_spawn_pickup", drop_kind, enemy.global_position + Vector2(32.0, 0.0))
 
@@ -287,6 +291,7 @@ func _on_reward_chosen(entry: Dictionary) -> void:
 
 # announces the current room or endless wave when enemies begin spawning
 func _on_room_started(floor_number: int, room_number: int) -> void:
+	_room_augmentation_dropped = false
 	if _endless_mode:
 		hud.show_message("Endless wave %d — depth %d" % [director.wave_number, floor_number])
 	elif room_number == 0:
@@ -299,6 +304,9 @@ func _on_room_started(floor_number: int, room_number: int) -> void:
 # collects leftover rewards and applies room-clear relic effects
 func _on_room_cleared() -> void:
 	player.relic_controller.on_room_cleared()
+	if not _room_augmentation_dropped:
+		_reward_queue.append("relic")
+		_room_augmentation_dropped = true
 	for node in world.get_children():
 		var pickup := node as RewardPickup
 		if pickup != null and pickup.pickup_kind != "ship_part" and not pickup.is_queued_for_deletion():

@@ -62,7 +62,7 @@ const RELICS = [
 	{"id": "capacitor", "archetype": "Energy", "rank": 0, "name": "Capacitor", "description": "Every 3s releases a damaging energy pulse"},
 	{"id": "volatile_shield", "archetype": "Energy", "rank": 2, "name": "Volatile Shield", "description": "Depleting a shield releases an energy explosion (3s cooldown)"},
 	{"id": "kinetic_charging", "archetype": "Energy", "rank": 2, "name": "Kinetic Charging", "description": "Moving builds charge for an automatic energy pulse"},
-	{"id": "shield_conversion", "archetype": "Energy", "rank": 2, "name": "Shield Conversion", "description": "Regenerated shield energy charges damaging pulses"},
+	{"id": "shield_conversion", "archetype": "Energy", "rank": 2, "name": "Shield Conversion", "description": "Grants shield capacity; regenerated shield energy charges damaging pulses"},
 	{"id": "plasma_cascade", "archetype": "Energy", "rank": 5, "name": "Plasma Cascade", "description": "Energy kills trigger a plasma explosion (0.6s cooldown)"},
 	{"id": "reactor_overload", "archetype": "Energy", "rank": 5, "name": "Reactor Overload", "description": "Every 8s amplifies Energy effects for 3s"},
 	{"id": "perpetual_reactor", "archetype": "Energy", "rank": 8, "name": "Perpetual Reactor", "description": "Energy activations restore shield and accelerate other Energy effects (1s cooldown)", "max_level": 1},
