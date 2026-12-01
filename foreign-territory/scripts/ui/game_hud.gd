@@ -2,6 +2,7 @@ extends CanvasLayer
 class_name GameHUD
 
 signal reward_chosen(entry: Dictionary)
+signal reroll_requested
 signal pause_requested
 signal restart_requested
 signal menu_requested
@@ -15,6 +16,7 @@ var _combat_stats: Label
 var _dash_bar: ProgressBar
 var _wave_status: Label
 var _resource_stats: Label
+var _archetype_stats: Label
 var _message: Label
 var _help: Label
 var _overlay: Control
@@ -50,6 +52,9 @@ func _ready() -> void:
 	_resource_stats = Label.new()
 	_resource_stats.add_theme_font_size_override("font_size", 16)
 	left.add_child(_resource_stats)
+	_archetype_stats = Label.new()
+	_archetype_stats.add_theme_font_size_override("font_size", 16)
+	left.add_child(_archetype_stats)
 	_dash_bar = ProgressBar.new()
 	_dash_bar.custom_minimum_size = Vector2(245.0, 18.0)
 	_dash_bar.max_value = 100.0
@@ -102,10 +107,13 @@ func _process(delta: float) -> void:
 				part_goal, progression.level, progression.experience, progression.experience_required(),
 				player.dash_charges, player.max_dash_charges
 			]
-		_resource_stats.text = "Relics %d  Meta %d  Dash %.2fs  Area %.0f%%  Status %.0f%%" % [
+		_resource_stats.text = "Augments %d  Meta %d  Dash %.2fs  Area %.0f%%  Status %.0f%%" % [
 			progression.taken_relics.size(), GameData.currency, player.dash_cooldown,
 			player.area_radius * 100.0, player.status_potency * 100.0
 		]
+		_archetype_stats.text = progression.get_rank_summary()
+		if player.relic_controller.armor_capacity > 0.0:
+			_archetype_stats.text += "  |  Armor %.1f/%.1f" % [player.relic_controller.armor_durability, player.relic_controller.armor_capacity]
 		_dash_bar.value = player.get_dash_recharge_ratio() * 100.0
 
 	if _message_time > 0.0:
@@ -134,20 +142,61 @@ func show_message(value: String) -> void:
 func show_reward(kind: String, options: Array[Dictionary]) -> void:
 	_create_overlay()
 	var layout := _make_overlay_panel()
-	_add_overlay_label(layout, "CHOOSE A %s" % kind.to_upper(), 25)
+	_add_overlay_label(layout, "CHOOSE AN AUGMENTATION" if kind == "relic" else "CHOOSE AN UPGRADE", 25)
+	_add_overlay_label(layout, progression.get_rank_summary(), 16)
+	var cards := HBoxContainer.new()
+	cards.add_theme_constant_override("separation", 12)
+	layout.add_child(cards)
 	for entry in options:
 		var button := Button.new()
 		var rarity := str(entry.get("rarity", "common"))
 		var rarity_entry := GameCatalog.find_entry(GameCatalog.RARITIES, rarity)
-		var rarity_name := str(rarity_entry.get("name", "Common"))
-		var archetype := str(entry.get("archetype", ""))
-		button.text = "%s — %s\n%s%s" % [rarity_name, entry["name"], (archetype + ": ") if not archetype.is_empty() else "", entry["description"]]
 		var color := GameCatalog.rarity_color(rarity)
-		for theme_color in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
-			button.add_theme_color_override(theme_color, color)
-		button.custom_minimum_size.y = 64
+		var archetype := str(entry.get("archetype", ""))
+		var secondary := str(entry.get("secondary", ""))
+		var heading := archetype if secondary.is_empty() else archetype + " + " + secondary
+		var card_width := 260.0 if options.size() <= 3 else 250.0
+		button.custom_minimum_size = Vector2(card_width, 330.0)
 		button.pressed.connect(_select_reward.bind(entry))
-		layout.add_child(button)
+		cards.add_child(button)
+		var content := VBoxContainer.new()
+		content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(content)
+		content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		content.offset_left = 12.0
+		content.offset_right = -12.0
+		content.offset_top = 12.0
+		content.offset_bottom = -12.0
+		content.add_theme_constant_override("separation", 8)
+		_add_card_label(content, heading if not heading.is_empty() else "STAT UPGRADE", GameCatalog.archetype_color(archetype), 16)
+		var icon_placeholder := ColorRect.new()
+		icon_placeholder.color = Color(0.23, 0.28, 0.35, 0.7)
+		icon_placeholder.custom_minimum_size = Vector2(76.0, 76.0)
+		icon_placeholder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		icon_placeholder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		content.add_child(icon_placeholder)
+		_add_card_label(content, str(rarity_entry.get("name", "Common")), color, 15)
+		_add_card_label(content, str(entry["name"]), color, 19)
+		_add_card_label(content, str(entry["description"]), Color(0.9, 0.92, 0.96), 15)
+		if not archetype.is_empty():
+			_add_card_label(content, "%s +1 rank" % archetype, GameCatalog.archetype_color(archetype), 15)
+	var reroll := Button.new()
+	reroll.text = "Reroll (%d remaining)" % progression.rerolls
+	reroll.disabled = progression.rerolls <= 0
+	reroll.pressed.connect(func() -> void: reroll_requested.emit())
+	layout.add_child(reroll)
+
+
+# adds a centered non-interactive label inside a reward card
+func _add_card_label(parent: Node, value: String, color: Color, font_size: int) -> void:
+	var label := Label.new()
+	label.text = value
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_font_size_override("font_size", font_size)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(label)
 
 
 # pauses gameplay and presents resume, options, and menu controls
@@ -160,6 +209,10 @@ func show_pause_menu() -> void:
 	resume.text = "Resume"
 	resume.pressed.connect(func() -> void: pause_requested.emit())
 	layout.add_child(resume)
+	var inventory := Button.new()
+	inventory.text = "Augmentation Inventory"
+	inventory.pressed.connect(show_inventory)
+	layout.add_child(inventory)
 	var options := Button.new()
 	options.text = "Options (Coming Soon)"
 	options.disabled = true
@@ -238,3 +291,38 @@ func _add_overlay_label(parent: Node, value: String, size: int) -> void:
 # sends the chosen upgrade back to the run progression system
 func _select_reward(entry: Dictionary) -> void:
 	reward_chosen.emit(entry)
+
+
+# displays the current run's augmentations by archetype while gameplay stays paused
+func show_inventory() -> void:
+	_create_overlay()
+	pause_menu_open = true
+	var layout := _make_overlay_panel()
+	_add_overlay_label(layout, "AUGMENTATION INVENTORY", 25)
+	_add_overlay_label(layout, progression.get_rank_summary(), 16)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(790, 420)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	layout.add_child(scroll)
+	var items := VBoxContainer.new()
+	items.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	items.add_theme_constant_override("separation", 8)
+	scroll.add_child(items)
+	for archetype in GameCatalog.ARCHETYPES:
+		_add_overlay_label(items, "%s — Rank %d" % [archetype, int(progression.archetype_ranks.get(archetype, 0))], 20)
+		for relic_id in progression.taken_relics:
+			var entry := GameCatalog.find_entry(GameCatalog.RELICS, relic_id)
+			if entry["archetype"] != archetype:
+				continue
+			var controller := player.relic_controller
+			var rarity := controller.get_rarity(relic_id)
+			var rarity_name := str(GameCatalog.find_entry(GameCatalog.RARITIES, rarity).get("name", rarity))
+			var title := Label.new()
+			title.text = "%s — Lv. %d — %s%s" % [entry["name"], controller.get_level(relic_id), rarity_name, (" + " + str(entry["secondary"])) if entry.has("secondary") else ""]
+			title.add_theme_color_override("font_color", GameCatalog.rarity_color(rarity))
+			items.add_child(title)
+			_add_overlay_label(items, controller.describe_effect(relic_id, controller.get_level(relic_id), rarity), 15)
+	var back := Button.new()
+	back.text = "Back"
+	back.pressed.connect(show_pause_menu)
+	layout.add_child(back)

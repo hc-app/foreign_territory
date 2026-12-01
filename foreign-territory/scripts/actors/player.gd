@@ -196,6 +196,8 @@ func get_dash_recharge_ratio() -> float:
 # applies meta-upgrade levels once at the beginning of a run
 func _apply_meta_upgrades() -> void:
 	for entry in GameCatalog.META_UPGRADES:
+		if entry["stat"] == "reward_option":
+			continue
 		var times := GameData.get_level(entry["id"])
 		for i in range(times):
 			apply_stat_upgrade(entry["stat"], float(entry["value"]))

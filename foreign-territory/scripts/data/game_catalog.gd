@@ -90,6 +90,9 @@ const META_UPGRADES = [
 	{"id": "speed", "name": "Engine Tuning", "description": "+5 starting move speed", "stat": "move_speed", "value": 5.0, "cost": 2, "max_level": 5},
 	{"id": "attack_speed", "name": "Fire Control", "description": "2% faster starting attacks", "stat": "attack_speed", "value": 0.02, "cost": 3, "max_level": 5},
 	{"id": "luck", "name": "Fortune Sensor", "description": "+0.25 starting luck", "stat": "luck", "value": 0.25, "cost": 4, "max_level": 5},
+	{"id": "upgrade_choice", "name": "Upgrade Analysis", "description": "+1 stat upgrade option", "stat": "reward_option", "value": 1.0, "cost": 12, "max_level": 1},
+	{"id": "relic_choice", "name": "Augmentation Analysis", "description": "+1 augmentation option", "stat": "reward_option", "value": 1.0, "cost": 12, "max_level": 1},
+	{"id": "reroll", "name": "Research Reserve", "description": "+1 starting reroll", "stat": "reward_option", "value": 1.0, "cost": 6, "max_level": 3},
 ]
 
 
@@ -186,4 +189,18 @@ static func rarity_color(rarity_id: String) -> Color:
 			return Color(0.44, 0.7, 1.0)
 		"legendary":
 			return Color(1.0, 0.75, 0.3)
+	return Color(0.85, 0.88, 0.94)
+
+
+# returns the display color for an archetype separately from rarity
+static func archetype_color(archetype: String) -> Color:
+	match archetype:
+		"Scrap":
+			return Color(0.85, 0.65, 0.43)
+		"Engineering":
+			return Color(0.55, 0.74, 0.96)
+		"Bio":
+			return Color(0.48, 0.88, 0.55)
+		"Energy":
+			return Color(0.76, 0.58, 1.0)
 	return Color(0.85, 0.88, 0.94)

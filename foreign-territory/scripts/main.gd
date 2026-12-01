@@ -99,6 +99,7 @@ func _start_run(endless_mode: bool = false) -> void:
 	add_child(hud)
 	hud.setup(player, progression, director)
 	hud.reward_chosen.connect(_on_reward_chosen)
+	hud.reroll_requested.connect(_on_reroll_requested)
 	hud.pause_requested.connect(_on_pause_requested)
 	hud.restart_requested.connect(_restart_run)
 	hud.menu_requested.connect(_show_menu)
@@ -379,3 +380,10 @@ func _clear_run() -> void:
 	player = null
 	director = null
 	progression = null
+
+
+# replaces the active reward options without unpausing the run
+func _on_reroll_requested() -> void:
+	if not _reward_active or _run_ended or not progression.spend_reroll():
+		return
+	hud.show_reward(_active_reward_kind, progression.get_reward_options(_active_reward_kind))

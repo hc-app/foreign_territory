@@ -12,11 +12,13 @@ var experience: int = 0
 var taken_relics: Array[String] = []
 var upgrade_levels: Dictionary = {}
 var archetype_ranks: Dictionary = {}
+var rerolls: int = 1
 
 
 # connects run progression to the current player
 func setup(target: PlayerController) -> void:
 	player = target
+	rerolls = 1 + GameData.get_level("reroll")
 	experience_changed.emit()
 
 
@@ -52,7 +54,7 @@ func get_reward_options(kind: String) -> Array[Dictionary]:
 					pool.append(entry)
 			elif player.relic_controller.get_level(relic_id) < int(entry.get("max_level", GameCatalog.MAX_RELIC_LEVEL)):
 				upgradable.append(entry)
-		for index in range(3):
+		for index in range(3 + mini(1, GameData.get_level("relic_choice"))):
 			var use_level := not upgradable.is_empty() and (pool.is_empty() or (index == 1 and randf() < RELIC_LEVEL_UP_CHANCE))
 			var selected := GameCatalog.pick_relic_option(upgradable if use_level else pool, archetype_ranks, index != 2)
 			if not selected.is_empty():
@@ -63,7 +65,7 @@ func get_reward_options(kind: String) -> Array[Dictionary]:
 	var excluded: Array[String] = []
 	if player.crit_chance >= 1.0 - 0.00001:
 		excluded.append("crit_chance")
-	for entry in GameCatalog.pick_options(GameCatalog.UPGRADES, 3, excluded):
+	for entry in GameCatalog.pick_options(GameCatalog.UPGRADES, 3 + mini(1, GameData.get_level("upgrade_choice")), excluded):
 		var option: Dictionary = entry.duplicate()
 		var rarity := GameCatalog.roll_rarity(player.luck)
 		option["rarity"] = rarity
@@ -94,6 +96,7 @@ func _make_relic_option(relic_id: String, level_up: bool) -> Dictionary:
 		option["rarity"] = GameCatalog.roll_rarity(player.luck)
 	option["level"] = next_level
 	option["name"] = "%s (Lv. %d)" % [option["name"], next_level]
+	option["description"] = player.relic_controller.describe_effect(relic_id, next_level, str(option["rarity"]))
 	return option
 
 
@@ -134,4 +137,20 @@ func apply_reward(kind: String, entry: Dictionary) -> bool:
 		player.apply_stat_upgrade(str(base["stat"]), float(base["value"]) * GameCatalog.rarity_scale(rarity))
 		upgrade_levels[entry_id] = int(upgrade_levels.get(entry_id, 0)) + 1
 	reward_applied.emit("Obtained: " + str(entry.get("name", entry_id)))
+	return true
+
+
+# summarizes archetype ranks without requiring any particular investment path
+func get_rank_summary() -> String:
+	var parts: Array[String] = []
+	for archetype in GameCatalog.ARCHETYPES:
+		parts.append("%s %d" % [archetype, int(archetype_ranks.get(archetype, 0))])
+	return "  |  ".join(parts)
+
+
+# spends one run-wide reroll without changing the current reward type
+func spend_reroll() -> bool:
+	if rerolls <= 0:
+		return false
+	rerolls -= 1
 	return true

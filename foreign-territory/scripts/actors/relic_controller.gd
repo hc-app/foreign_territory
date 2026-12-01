@@ -662,3 +662,113 @@ func get_fragment_count() -> int:
 # returns the number of impact fragments at the current level and rarity
 func get_split_count() -> int:
 	return 2 + int(floor(float(maxi(0, get_level("splinter") - 1)) / 2.0)) + int(floor(GameCatalog.rarity_scale(get_rarity("splinter")) - 1.0))
+
+
+# describes an augmentation using the selected level and rarity before temporary combat bonuses
+func describe_effect(id: String, level: int, rarity: String) -> String:
+	var entry := GameCatalog.find_entry(GameCatalog.RELICS, id)
+	var power := (1.0 + 0.3 * float(level - 1)) * (1.0 + 0.25 * (GameCatalog.rarity_scale(rarity) - 1.0))
+	var period := maxf(0.5, float(PERIODS.get(id, 1.0)) / (1.0 + 0.12 * float(level - 1)))
+	var extra := int(floor(GameCatalog.rarity_scale(rarity) - 1.0))
+	match id:
+		"reinforced_plating":
+			return "%.1f armor durability; absorbs up to 35%% of damage." % (4.0 * power)
+		"fragmentation":
+			return "Primary projectile kills release %d fragments, each dealing 30%% of the triggering shot's damage." % (5 + level - 1 + extra)
+		"rebound":
+			return "Primary projectiles ricochet once for 65%% damage within %.0f px (before area bonus)." % (200.0 * power)
+		"splinter":
+			return "Primary impacts release %d fragments at 30%% of the original shot's damage each." % (2 + int(floor(float(level - 1) / 2.0)) + extra)
+		"salvage_recovery":
+			return "Kills restore %.2f armor durability." % (0.35 * power)
+		"adaptive_arsenal":
+			return "Every 4th basic attack fires %d extra rounds for %.0f%% base damage each." % [2 + level, 50.0 * power]
+		"walking_fortress":
+			return "+%.1f%% attack damage per point of armor capacity." % (2.5 * power)
+		"meteor":
+			return "Every %.2fs, orbital strike deals %.0f%% base damage +4 in a %.0f px radius." % [period, 160.0 * power, 78.0 + 10.0 * float(level - 1)]
+		"combat_drone", "twin_drones":
+			return "Drone fires every %.2fs for %.0f%% base damage." % [period, 80.0 * power]
+		"target_scanner":
+			return "Every %.2fs, mark a target for 4s; next direct hit deals +%.0f%% damage." % [period, 50.0 * power]
+		"sniper":
+			return "Every %.2fs, fire a physical round through up to 3 targets for %.0f%% base damage." % [period, 180.0 * power]
+		"execution":
+			return "Every %.2fs, target an enemy at 35%% HP or less for %.0f%% base damage." % [period, 200.0 * power]
+		"parallel_processing", "overclock":
+			return "Every %.2fs%s, Engineering timers run 50%% faster for %.2fs." % [period, " at full shield" if id == "overclock" else "", 3.0 * power]
+		"autonomous_network":
+			return "Every %.2fs, fire at up to 3 enemies for %.0f%% base damage each." % [period, 100.0 * power]
+		"recursive_targeting":
+			return "Every %.2fs, deal %.0f%% base damage with +50%% crit chance." % [period, 140.0 * power]
+		"singularity_core":
+			return "Every %.2fs, advance other Engineering timers by %.2fs (minimum 0.15s)." % [period, 1.5 * power]
+		"parasitic_seed":
+			return "Direct hits infect for %.0f%% base damage per second for 3s (before status bonus)." % (20.0 * power)
+		"regenerative_tissue":
+			return "Heal %.2f HP every %.2fs." % [0.8 * power, period]
+		"spore_release":
+			return "On damage, infect nearby enemies for %.0f%% base DPS for 3s; 4s cooldown." % (25.0 * power)
+		"contagion":
+			return "Infected deaths spread %.0f%% infection DPS for 2.5s within 110 px." % (100.0 * minf(1.0, 0.65 * power))
+		"adaptive_membrane":
+			return "After damage, reduce subsequent damage by %.0f%% for 3s." % (100.0 * minf(0.45, 0.15 * power))
+		"predatory_response":
+			return "Up to +%.0f%% basic attack speed, scaled by missing health." % (50.0 * power)
+		"symbiotic_organism":
+			return "Every %.2fs, heal %.2f HP; each excess HP becomes 100%% base damage in a projectile." % [period, power]
+		"rapid_evolution":
+			return "Kills grant +%.2f%% attack damage per stack (10 max, refreshes 6s)." % (2.5 * power)
+		"apex_evolution":
+			return "Evolution stacks are %.0f%% stronger and persist until room clear." % (50.0 * power)
+		"capacitor":
+			return "Every %.2fs, release a 130 px pulse for %.0f%% base damage." % [period, 100.0 * power]
+		"volatile_shield":
+			return "Shield break releases a 120 px pulse for %.0f%% base damage; 3s cooldown." % (100.0 * power)
+		"kinetic_charging":
+			return "Every 500 px moved, release a 100 px pulse for %.0f%% base damage." % (70.0 * power)
+		"shield_conversion":
+			return "Every 2 shield restored, pulse for %.0f%% base damage; 1s cooldown." % (60.0 * power)
+		"plasma_cascade":
+			return "Energy kills explode for %.0f%% base damage in 95 px; 0.6s cooldown." % (80.0 * power)
+		"reactor_overload":
+			return "Every %.2fs, amplify Energy effect power by %.0f%% for 3s." % [period, 30.0 * power]
+		"perpetual_reactor":
+			return "Energy activations restore %.2f shield and advance other Energy timers %.2fs; 1s cooldown." % [0.5 * power, 0.3 * power]
+		"salvage_drone":
+			return "Every %.2fs, fire up to 3 scrap rounds for %.0f%% base damage each." % [period, 65.0 * power]
+		"bio_armor":
+			return "Kills restore %.2f armor and %.2f HP." % [0.4 * power, 0.1 * power]
+		"charged_rounds":
+			return "Primary impacts pulse for %.0f%% shot damage in 75 px; 1s cooldown." % (40.0 * power)
+		"cybernetics":
+			return "Every %.2fs, heal %.2f HP and restore %.2f armor." % [period, 0.7 * power, power]
+		"metabolism":
+			return "Every %.2fs, heal %.2f HP and pulse for %.0f%% base damage in 110 px." % [period, 0.5 * power, 70.0 * power]
+		"extra_shot":
+			return "Fire %d additional plasma shots at nearby enemies." % mini(5, level)
+		"aura":
+			return "Every 0.6s, damage enemies for %.0f%% base damage in %.0f px." % [45.0 * power, 88.0 + 10.0 * float(level - 1)]
+		"dash_shield":
+			return "Gain %.2f temporary shield on dash for 2s." % (2.0 * power)
+		"extra_dash":
+			return "Gain %d additional dash charges." % (1 + int(floor(float(level - 1) / 2.0)))
+		"piercing_shot":
+			return "Every %.2fs, railgun pierces %d enemies for %.0f%% base damage; +50%% crit chance." % [maxf(1.2, 3.0 - 0.3 * float(level - 1)), 2 + int(floor(float(level) / 2.0)), 160.0 * power]
+		"burn":
+			return "Hits burn for %.2f DPS for %.1fs (before status bonus)." % [1.5 * power, 3.0 + float(level - 1) * 0.5]
+		"porcupine":
+			return "On damage, release %d spikes for %.0f%% base damage; 5s cooldown." % [10 + (level - 1) * 2, 70.0 * power]
+		"metallokinesis":
+			return "%d orbiting fragments, +1 per kill (up to 4 extra); %.0f%% base damage per 0.2s contact." % [2 + level, 40.0 * power]
+		"chain_lightning":
+			return "%.0f%% hit chance to chain to %d enemies for %.0f%% base damage; 0.6s cooldown." % [100.0 * minf(0.75, 0.22 + 0.08 * float(level - 1)), 1 + int(floor(float(level - 1) / 2.0)), 50.0 * power]
+		"armor_breaker":
+			return "Deal %.1fx damage to enemy armor durability." % (2.5 + 0.6 * float(level - 1))
+		"gravity_well":
+			return "Every %.2fs, pull enemies for %.2fs in a %.0f px radius." % [maxf(3.5, 7.0 - 0.6 * float(level - 1)), 2.0 + 0.25 * float(level - 1), 140.0 * power]
+		"emergency_repairs":
+			return "Heal %.2f HP after room clear." % (1.0 + 0.7 * float(level - 1))
+		"scrap_collector":
+			return "Collect pickups within %.0f px." % (24.0 + 40.0 * power)
+	return str(entry.get("description", ""))
