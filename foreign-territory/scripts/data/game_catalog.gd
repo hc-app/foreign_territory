@@ -4,6 +4,49 @@ class_name GameCatalog
 const MAX_RELIC_LEVEL = 5
 const ARCHETYPES = ["Scrap", "Engineering", "Bio", "Energy"]
 
+# placeholder enemy profiles use the existing melee and ranged behaviors until their AI is implemented
+const ENEMY_POOLS = [
+	{
+		"normal": [
+			{"id": "feral_dog", "name": "Feral Dog", "kind": "melee"},
+			{"id": "mailbot", "name": "Mailbot", "kind": "ranged"},
+		],
+		"boss": {"id": "groundskeeper", "name": "Groundskeeper", "kind": "ranged"},
+	},
+	{
+		"normal": [
+			{"id": "raccoon", "name": "Raccoon", "kind": "melee"},
+			{"id": "downtown_thief", "name": "Downtown Thief", "kind": "ranged"},
+		],
+		"boss": {"id": "rat_king", "name": "Rat King", "kind": "ranged"},
+	},
+	{
+		"normal": [
+			{"id": "crow_murder", "name": "Crow Murder", "kind": "melee"},
+			{"id": "mole", "name": "Mole", "kind": "melee"},
+		],
+		"boss": {"id": "scarecrow", "name": "Scarecrow", "kind": "ranged"},
+	},
+	{
+		"normal": [
+			{"id": "patrol_drone", "name": "Patrol Drone", "kind": "ranged"},
+			{"id": "repair_bot", "name": "Repair Bot", "kind": "ranged"},
+			{"id": "riot_bot", "name": "Riot Bot", "kind": "melee"},
+		],
+		"boss": {"id": "warden", "name": "The Warden", "kind": "ranged"},
+	},
+	{
+		"normal": [
+			{"id": "irradiated_roach", "name": "Irradiated Roach", "kind": "melee"},
+			{"id": "security_turret", "name": "Security Turret", "kind": "ranged"},
+			{"id": "irradiated_dog", "name": "Irradiated Dog", "kind": "melee"},
+			{"id": "irradiated_mailbot", "name": "Irradiated Mailbot", "kind": "ranged"},
+			{"id": "irradiated_mole", "name": "Irradiated Mole", "kind": "melee"},
+		],
+		"boss": {"id": "atlas", "name": "ATLAS", "kind": "ranged"},
+	},
+]
+
 # all upgrades names and values are tentative/temporary for now. will require balancing, additions, and possible new names/descriptions
 const UPGRADES = [
 	{"id": "damage", "name": "Plasma Amplifier", "description": "attack damage", "stat": "damage", "value": 2.0},
@@ -94,6 +137,22 @@ const META_UPGRADES = [
 	{"id": "relic_choice", "name": "Augmentation Analysis", "description": "+1 augmentation option", "stat": "reward_option", "value": 1.0, "cost": 12, "max_level": 1},
 	{"id": "reroll", "name": "Research Reserve", "description": "+1 starting reroll", "stat": "reward_option", "value": 1.0, "cost": 6, "max_level": 3},
 ]
+
+
+# selects a named enemy from the current floor while retaining the existing melee/ranged weighting
+static func pick_enemy(floor_number: int, rank: String) -> Dictionary:
+	var pool: Dictionary = ENEMY_POOLS[posmod(floor_number - 1, ENEMY_POOLS.size())]
+	if rank == "boss":
+		return pool["boss"].duplicate()
+	var normal_pool: Array = pool["normal"]
+	var kind := "ranged" if randf() < 0.35 else "melee"
+	var choices: Array[Dictionary] = []
+	for entry in normal_pool:
+		if entry["kind"] == kind:
+			choices.append(entry)
+	if choices.is_empty():
+		return normal_pool.pick_random().duplicate()
+	return choices.pick_random().duplicate()
 
 
 # finds an entry in a catalog by its id

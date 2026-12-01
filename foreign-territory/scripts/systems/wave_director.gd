@@ -130,7 +130,7 @@ func _start_endless_wave() -> void:
 	_start_room()
 
 
-# spawns enemies using room-provided positions instead of a fixed map
+# spawns enemies from the current floor pool using room-provided positions
 func _spawn_enemy() -> void:
 	var index := _enemies_to_spawn
 	var rank := "normal"
@@ -140,9 +140,9 @@ func _spawn_enemy() -> void:
 	elif randf() < elite_chance:
 		rank = "elite"
 
-	var kind := "ranged" if randf() < 0.35 else "melee"
+	var profile := GameCatalog.pick_enemy(floor_number, rank)
 	var enemy := EnemyActor.new()
-	enemy.configure(kind, rank, floor_number, player, _wave_room)
+	enemy.configure(str(profile["kind"]), rank, floor_number, player, _wave_room, str(profile["id"]), str(profile["name"]))
 	enemy.starts_armored = rank == "boss" or (rank == "elite" and randf() < 0.7) or randf() < armored_enemy_chance
 	var spawn_position := player.global_position + Vector2.RIGHT.rotated(randf_range(0.0, TAU)) * 300.0
 	if world.has_method("get_enemy_spawn_position"):

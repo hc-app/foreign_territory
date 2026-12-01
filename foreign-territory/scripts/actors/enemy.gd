@@ -5,6 +5,8 @@ signal defeated(enemy: EnemyActor, xp_reward: int, tier: String)
 
 var tier: String = "normal"
 var enemy_kind: String = "melee"
+var enemy_type: String = "melee"
+var enemy_name: String = "Melee"
 var floor_number: int = 1
 var room_number: int = 1
 var move_speed: float = 100.0
@@ -30,8 +32,10 @@ var _infection_tick: float = 0.5
 
 
 # configures the enemy type and room difficulty before it enters the scene
-func configure(kind: String, rank: String, floor_index: int, target: PlayerController, room_index: int = 1) -> void:
+func configure(kind: String, rank: String, floor_index: int, target: PlayerController, room_index: int = 1, type_id: String = "", display_name: String = "") -> void:
 	enemy_kind = kind
+	enemy_type = type_id if not type_id.is_empty() else kind
+	enemy_name = display_name if not display_name.is_empty() else kind.capitalize()
 	tier = rank
 	floor_number = floor_index
 	room_number = room_index
@@ -120,7 +124,7 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 
-# draws an enemy body and health bar with distinct elite and boss colors
+# draws an enemy body, health bar, and type label with distinct elite and boss colors
 func _draw() -> void:
 	var color := Color(0.95, 0.45, 0.37)
 	var radius := 14.0
@@ -149,6 +153,24 @@ func _draw() -> void:
 		var ratio := health_component.health / health_component.max_health
 		draw_rect(Rect2(-22.0, -radius - 14.0, 44.0, 5.0), Color(0.2, 0.2, 0.2))
 		draw_rect(Rect2(-22.0, -radius - 14.0, 44.0 * ratio, 5.0), Color(0.45, 1.0, 0.53))
+
+	_draw_type_label(radius)
+
+
+# draws the enemy name above its armor and health bars
+func _draw_type_label(radius: float) -> void:
+	var label_text := enemy_name
+	if tier == "elite":
+		label_text = "Elite " + label_text
+	elif tier == "boss":
+		label_text = "Boss: " + label_text
+	var font := ThemeDB.fallback_font
+	var font_size := 12
+	var text_width := font.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x
+	var baseline := -radius - 30.0
+	var label_rect := Rect2(-text_width * 0.5 - 4.0, baseline - font.get_ascent(font_size) - 2.0, text_width + 8.0, font.get_height(font_size) + 4.0)
+	draw_rect(label_rect, Color(0.08, 0.08, 0.1, 0.85))
+	draw_string(font, Vector2(-text_width * 0.5, baseline), label_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, Color.WHITE)
 
 
 # creates a hostile projectile with the shared combat behavior
@@ -227,7 +249,8 @@ func _show_damage_feedback(amount: float, is_critical: bool) -> void:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.z_index = 20
 	get_parent().add_child(label)
-	label.global_position = global_position + Vector2(-34.0 if is_critical else -10.0, -52.0)
+	var radius := 14.0 if tier == "normal" else (20.0 if tier == "elite" else 32.0)
+	label.global_position = global_position + Vector2(-34.0 if is_critical else -10.0, -radius - 78.0)
 	var tween := get_tree().create_tween()
 	tween.set_parallel(true)
 	tween.tween_property(label, "position", label.position + Vector2(0.0, -42.0), 0.7)
