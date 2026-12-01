@@ -60,6 +60,24 @@ func _setup_input() -> void:
 				InputMap.action_add_event(action, event)
 
 
+# grants testing rewards through debug-only keyboard shortcuts
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not OS.is_debug_build() or progression == null or player == null or hud == null:
+		return
+	if _run_ended or _reward_active or _transitioning or get_tree().paused:
+		return
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	match event.physical_keycode:
+		KEY_APOSTROPHE:
+			_on_pickup_collected("relic")
+		KEY_SEMICOLON:
+			progression.add_experience(progression.experience_required() - progression.experience)
+		_:
+			return
+	get_viewport().set_input_as_handled()
+
+
 # displays the title screen with the persistent upgrade shop
 func _show_menu() -> void:
 	get_tree().paused = false
