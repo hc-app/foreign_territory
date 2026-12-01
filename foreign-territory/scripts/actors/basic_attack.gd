@@ -20,7 +20,7 @@ func _physics_process(delta: float) -> void:
 		return
 	fire_at(target.global_position)
 	attack_fired.emit(target.global_position)
-	_attack_timer = player.attack_interval
+	_attack_timer = player.attack_interval / player.relic_controller.get_attack_speed_multiplier()
 
 
 # finds the closest living enemy in the current scene
@@ -49,6 +49,8 @@ func fire_at(target_position: Vector2) -> void:
 		aim = Vector2.RIGHT
 	var projectile := CombatProjectile.new()
 	projectile.source = player
+	projectile.primary = true
+	projectile.energy = true
 	projectile.direction = aim
 	var hit := player.roll_attack_hit(player.attack_damage)
 	projectile.damage = float(hit["damage"])

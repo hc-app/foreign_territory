@@ -41,7 +41,15 @@ func _render() -> void:
 	_add_label(layout, "FOREIGN TERRITORY", 30)
 	_add_label(layout, "Meta currency: %d" % GameData.currency, 20)
 	if _shop_open:
-		_build_shop(layout)
+		var scroll := ScrollContainer.new()
+		scroll.custom_minimum_size = Vector2(620, 520)
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		layout.add_child(scroll)
+		var shop := VBoxContainer.new()
+		shop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		shop.add_theme_constant_override("separation", 8)
+		scroll.add_child(shop)
+		_build_shop(shop)
 	else:
 		_add_label(layout, "Alien survival | Top-down roguelite", 17)
 		_add_button(layout, "Start Campaign", func() -> void: start_requested.emit(false))

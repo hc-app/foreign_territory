@@ -11,11 +11,14 @@ var level: int = 1
 var experience: int = 0
 var taken_relics: Array[String] = []
 var upgrade_levels: Dictionary = {}
+var archetype_ranks: Dictionary = {}
+var rerolls: int = 1
 
 
 # connects run progression to the current player
 func setup(target: PlayerController) -> void:
 	player = target
+	rerolls = 1 + GameData.get_level("reroll")
 	experience_changed.emit()
 
 
@@ -42,28 +45,27 @@ func add_experience(amount: int) -> void:
 func get_reward_options(kind: String) -> Array[Dictionary]:
 	var options: Array[Dictionary] = []
 	if kind == "relic":
-		var available := GameCatalog.pick_relic_options(2, taken_relics, player.luck)
-		var upgradable: Array[String] = []
-		for relic_id in taken_relics:
-			if player.relic_controller.get_level(relic_id) < GameCatalog.MAX_RELIC_LEVEL:
-				upgradable.append(relic_id)
-		upgradable.shuffle()
-		var include_level := not upgradable.is_empty() and (available.is_empty() or randf() < RELIC_LEVEL_UP_CHANCE)
-		if include_level:
-			options.append(_make_relic_option(upgradable[0], true))
-		for entry in available:
-			if options.size() >= 2:
-				break
-			options.append(_make_relic_option(str(entry["id"]), false))
-		if options.is_empty() and not upgradable.is_empty():
-			options.append(_make_relic_option(upgradable[0], true))
+		var pool: Array[Dictionary] = []
+		var upgradable: Array[Dictionary] = []
+		for entry in GameCatalog.RELICS:
+			var relic_id := str(entry["id"])
+			if not taken_relics.has(relic_id):
+				if GameCatalog.relic_eligible(entry, archetype_ranks, player.relic_controller.relic_levels):
+					pool.append(entry)
+			elif player.relic_controller.get_level(relic_id) < int(entry.get("max_level", GameCatalog.MAX_RELIC_LEVEL)):
+				upgradable.append(entry)
+		for index in range(3 + mini(1, GameData.get_level("relic_choice"))):
+			var use_level := not upgradable.is_empty() and (pool.is_empty() or (index == 1 and randf() < RELIC_LEVEL_UP_CHANCE))
+			var selected := GameCatalog.pick_relic_option(upgradable if use_level else pool, archetype_ranks, index != 2)
+			if not selected.is_empty():
+				options.append(_make_relic_option(str(selected["id"]), use_level))
 		if not options.is_empty():
 			return options
 
 	var excluded: Array[String] = []
 	if player.crit_chance >= 1.0 - 0.00001:
 		excluded.append("crit_chance")
-	for entry in GameCatalog.pick_options(GameCatalog.UPGRADES, 3, excluded):
+	for entry in GameCatalog.pick_options(GameCatalog.UPGRADES, 3 + mini(1, GameData.get_level("upgrade_choice")), excluded):
 		var option: Dictionary = entry.duplicate()
 		var rarity := GameCatalog.roll_rarity(player.luck)
 		option["rarity"] = rarity
@@ -82,16 +84,19 @@ func get_reward_options(kind: String) -> Array[Dictionary]:
 	return options
 
 
-# creates a new relic or relic-level option using the relic's fixed rarity
+# creates a new relic or relic-level option with an independent rarity roll
 func _make_relic_option(relic_id: String, level_up: bool) -> Dictionary:
 	var option := GameCatalog.find_entry(GameCatalog.RELICS, relic_id).duplicate()
 	var next_level := 1
 	option["option_type"] = "relic_level" if level_up else "relic_new"
 	if level_up:
 		next_level = player.relic_controller.get_level(relic_id) + 1
-		option["description"] = "Increase this relic's level and strengthen its effects"
+		option["rarity"] = player.relic_controller.get_rarity(relic_id)
+	else:
+		option["rarity"] = GameCatalog.roll_rarity(player.luck)
 	option["level"] = next_level
 	option["name"] = "%s (Lv. %d)" % [option["name"], next_level]
+	option["description"] = player.relic_controller.describe_effect(relic_id, next_level, str(option["rarity"]))
 	return option
 
 
@@ -102,7 +107,7 @@ func _format_value(value: float, stat: String) -> String:
 	return "%.1f" % value
 
 
-# applies rarity-scaled stats or increases the level of a fixed-rarity relic
+# applies rarity-scaled stats or increases relic level and archetype rank
 func apply_reward(kind: String, entry: Dictionary) -> bool:
 	var entry_id := str(entry.get("id", ""))
 	var rarity := str(entry.get("rarity", "common"))
@@ -110,17 +115,21 @@ func apply_reward(kind: String, entry: Dictionary) -> bool:
 		return false
 	if kind == "relic" and str(entry.get("option_type", "")) != "upgrade":
 		var relic := GameCatalog.find_entry(GameCatalog.RELICS, entry_id)
-		if relic.is_empty() or rarity != str(relic["rarity"]):
+		if relic.is_empty():
 			return false
 		var is_level_up := str(entry.get("option_type", "")) == "relic_level"
 		if is_level_up != taken_relics.has(entry_id):
 			return false
-		if is_level_up and player.relic_controller.get_level(entry_id) >= GameCatalog.MAX_RELIC_LEVEL:
+		if is_level_up and (rarity != player.relic_controller.get_rarity(entry_id) or player.relic_controller.get_level(entry_id) >= int(relic.get("max_level", GameCatalog.MAX_RELIC_LEVEL))):
 			return false
-		if not player.relic_controller.add_relic(entry_id):
+		if not is_level_up and not GameCatalog.relic_eligible(relic, archetype_ranks, player.relic_controller.relic_levels):
+			return false
+		if not player.relic_controller.add_relic(entry_id, rarity):
 			return false
 		if not is_level_up:
 			taken_relics.append(entry_id)
+		var archetype := str(relic["archetype"])
+		archetype_ranks[archetype] = int(archetype_ranks.get(archetype, 0)) + 1
 	else:
 		var base := GameCatalog.find_entry(GameCatalog.UPGRADES, entry_id)
 		if base.is_empty():
@@ -128,4 +137,20 @@ func apply_reward(kind: String, entry: Dictionary) -> bool:
 		player.apply_stat_upgrade(str(base["stat"]), float(base["value"]) * GameCatalog.rarity_scale(rarity))
 		upgrade_levels[entry_id] = int(upgrade_levels.get(entry_id, 0)) + 1
 	reward_applied.emit("Obtained: " + str(entry.get("name", entry_id)))
+	return true
+
+
+# summarizes archetype ranks without requiring any particular investment path
+func get_rank_summary() -> String:
+	var parts: Array[String] = []
+	for archetype in GameCatalog.ARCHETYPES:
+		parts.append("%s %d" % [archetype, int(archetype_ranks.get(archetype, 0))])
+	return "  |  ".join(parts)
+
+
+# spends one run-wide reroll without changing the current reward type
+func spend_reroll() -> bool:
+	if rerolls <= 0:
+		return false
+	rerolls -= 1
 	return true
