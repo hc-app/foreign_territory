@@ -5,7 +5,6 @@ var player: PlayerController
 var relic_ids: Array[String] = []
 var relic_levels: Dictionary = {}
 var relic_rarities: Dictionary = {}
-var _meteor_timer: float = 5.0
 var _aura_timer: float = 0.6
 var _railgun_timer: float = 3.0
 var _porcupine_cooldown: float = 0.0
@@ -15,6 +14,32 @@ var _chain_cooldown: float = 0.0
 var _gravity_timer: float = 7.0
 var _gravity_duration: float = 0.0
 var _gravity_position: Vector2 = Vector2.ZERO
+var armor_capacity: float = 0.0
+var armor_durability: float = 0.0
+var _timers: Dictionary = {}
+var _engineering_boost: float = 0.0
+var _energy_boost: float = 0.0
+var _adaptation_time: float = 0.0
+var _evolution_stacks: int = 0
+var _evolution_time: float = 0.0
+var _basic_attacks: int = 0
+var _movement_charge: float = 0.0
+var _shield_charge: float = 0.0
+var _last_shield: float = 0.0
+var _orbit_bonus: int = 0
+var _orbit_bonus_time: float = 0.0
+var _previous_position: Vector2 = Vector2.ZERO
+var _position_initialized: bool = false
+
+const PERIODS = {
+	"meteor": 5.0, "combat_drone": 2.0, "target_scanner": 4.0, "sniper": 3.0,
+	"execution": 5.0, "parallel_processing": 6.0, "twin_drones": 2.5,
+	"autonomous_network": 4.0, "recursive_targeting": 4.0, "singularity_core": 5.0,
+	"regenerative_tissue": 4.0, "symbiotic_organism": 4.0, "capacitor": 3.0,
+	"reactor_overload": 8.0, "salvage_drone": 4.0, "cybernetics": 5.0,
+	"overclock": 6.0, "metabolism": 5.0,
+}
+const ENGINEERING_TIMERS = ["meteor", "combat_drone", "target_scanner", "sniper", "execution", "parallel_processing", "twin_drones", "autonomous_network", "recursive_targeting", "singularity_core", "salvage_drone", "cybernetics", "overclock"]
 
 
 # runs periodic relic effects independently of the basic attack
@@ -28,23 +53,22 @@ func _physics_process(delta: float) -> void:
 		if _gravity_timer <= 0.0:
 			_start_gravity_well()
 			_gravity_timer = maxf(3.5, 7.0 - 0.6 * float(get_level("gravity_well") - 1))
+			_on_energy_activation()
 		if _gravity_duration > 0.0:
 			_tick_gravity_well(delta)
-	if relic_ids.has("meteor"):
-		_meteor_timer -= delta
-		if _meteor_timer <= 0.0:
-			_spawn_meteor()
-			_meteor_timer = maxf(1.4, 5.0 - float(get_level("meteor") - 1) * 0.45)
+	_tick_augmentations(delta)
 	if relic_ids.has("aura"):
 		_aura_timer -= delta
 		if _aura_timer <= 0.0:
 			_tick_aura()
 			_aura_timer = 0.6
+			_on_energy_activation()
 	if relic_ids.has("piercing_shot"):
 		_railgun_timer -= delta
 		if _railgun_timer <= 0.0:
 			_fire_piercing_shot()
 			_railgun_timer = maxf(1.2, 3.0 - 0.3 * float(get_level("piercing_shot") - 1))
+			_on_energy_activation()
 	if relic_ids.has("metallokinesis"):
 		_orbit_angle += delta * 2.2
 		_metal_timer -= delta
@@ -61,6 +85,10 @@ func _draw() -> void:
 			var offset := _metal_offset(index)
 			draw_circle(offset, 10.0, Color(0.76, 0.82, 0.88))
 			draw_circle(offset, 4.0, Color(0.28, 0.39, 0.47))
+	if relic_ids.has("combat_drone"):
+		draw_circle(Vector2(-30.0, -24.0), 7.0, Color(0.48, 0.72, 0.95))
+	if relic_ids.has("twin_drones"):
+		draw_circle(Vector2(30.0, -24.0), 7.0, Color(0.48, 0.72, 0.95))
 	if _gravity_duration > 0.0:
 		var radius := 140.0 * player.area_radius * get_power("gravity_well")
 		draw_circle(to_local(_gravity_position), radius, Color(0.5, 0.35, 1.0, 0.08))
@@ -73,6 +101,8 @@ func add_relic(relic_id: String, rarity: String = "common") -> bool:
 	if entry.is_empty():
 		return false
 	var previous_bonus := _extra_dash_bonus() if relic_id == "extra_dash" else 0
+	var previous_armor := armor_capacity
+	var previous_period := get_period(relic_id) if PERIODS.has(relic_id) else 0.0
 	if relic_ids.has(relic_id):
 		if get_level(relic_id) >= int(entry.get("max_level", GameCatalog.MAX_RELIC_LEVEL)):
 			return false
@@ -85,6 +115,14 @@ func add_relic(relic_id: String, rarity: String = "common") -> bool:
 		var added_charges := _extra_dash_bonus() - previous_bonus
 		player.max_dash_charges += added_charges
 		player.dash_charges += added_charges
+	if relic_id == "reinforced_plating":
+		armor_capacity = 4.0 * get_power(relic_id)
+		armor_durability += armor_capacity - previous_armor
+	if PERIODS.has(relic_id):
+		if _timers.has(relic_id):
+			_timers[relic_id] = float(_timers[relic_id]) * get_period(relic_id) / previous_period
+		else:
+			_timers[relic_id] = get_period(relic_id)
 	queue_redraw()
 	player.status_changed.emit()
 	return true
@@ -104,7 +142,12 @@ func get_rarity(relic_id: String) -> String:
 func get_power(relic_id: String) -> float:
 	if not relic_ids.has(relic_id):
 		return 0.0
-	return (1.0 + 0.3 * float(get_level(relic_id) - 1)) * (1.0 + 0.25 * (GameCatalog.rarity_scale(get_rarity(relic_id)) - 1.0))
+	var power := (1.0 + 0.3 * float(get_level(relic_id) - 1)) * (1.0 + 0.25 * (GameCatalog.rarity_scale(get_rarity(relic_id)) - 1.0))
+	if _energy_boost > 0.0 and relic_id != "reactor_overload":
+		var entry := GameCatalog.find_entry(GameCatalog.RELICS, relic_id)
+		if entry.get("archetype") == "Energy":
+			power *= 1.0 + 0.3 * get_power("reactor_overload")
+	return power
 
 
 # calculates additional dash charges granted by the reserve thruster
@@ -116,6 +159,11 @@ func _extra_dash_bonus() -> int:
 
 # fires extra shots at the next closest enemy instead of angling off-target
 func on_attack_fired(_target_position: Vector2) -> void:
+	_basic_attacks += 1
+	if relic_ids.has("adaptive_arsenal") and _basic_attacks % 4 == 0:
+		var aim := (_target_position - player.global_position).normalized()
+		for index in range(2 + get_level("adaptive_arsenal")):
+			_spawn_round(player.global_position, aim.rotated((float(index) - 1.0) * 0.18), player.attack_damage * 0.5 * get_power("adaptive_arsenal"))
 	if not relic_ids.has("extra_shot"):
 		return
 	var targets := player.basic_attack.get_nearest_enemies()
@@ -131,10 +179,13 @@ func on_attack_fired(_target_position: Vector2) -> void:
 func on_dashed() -> void:
 	if relic_ids.has("dash_shield"):
 		player.health_component.grant_temporary_shield(2.0 * get_power("dash_shield"))
+		_on_energy_activation()
 
 
 # applies burn and occasionally chains lightning from a successful hit
 func on_enemy_hit(enemy: EnemyActor) -> void:
+	if relic_ids.has("parasitic_seed") and enemy.is_alive():
+		enemy.apply_infection(player.attack_damage * 0.2 * get_power("parasitic_seed") * player.status_potency, 3.0)
 	if relic_ids.has("burn") and enemy.is_alive():
 		enemy.apply_burn(1.5 * get_power("burn") * player.status_potency, (3.0 + float(get_level("burn") - 1) * 0.5) * player.status_potency)
 	if relic_ids.has("chain_lightning") and _chain_cooldown <= 0.0:
@@ -142,6 +193,7 @@ func on_enemy_hit(enemy: EnemyActor) -> void:
 		if randf() < chance:
 			_chain_cooldown = 0.6
 			_chain_lightning(enemy)
+			_on_energy_activation()
 
 
 # returns the amount of extra damage attacks apply to an armor layer
@@ -153,6 +205,12 @@ func get_armor_damage_multiplier() -> float:
 
 # heals the player after an enemy wave is cleared
 func on_room_cleared() -> void:
+	_evolution_stacks = 0
+	_evolution_time = 0.0
+	_orbit_bonus = 0
+	_gravity_duration = 0.0
+	_position_initialized = false
+	_movement_charge = 0.0
 	if relic_ids.has("emergency_repairs"):
 		player.health_component.heal(1.0 + 0.7 * float(get_level("emergency_repairs") - 1))
 
@@ -165,7 +223,16 @@ func get_pickup_radius() -> float:
 
 
 # releases porcupine spikes after an accepted hit when the cooldown is ready
-func on_damaged() -> void:
+func on_damaged(previous_shield: float = 0.0) -> void:
+	if relic_ids.has("adaptive_membrane"):
+		_adaptation_time = 3.0
+	if relic_ids.has("spore_release") and _ready_event("spore_release", 4.0):
+		for enemy in player.basic_attack.get_nearest_enemies():
+			if enemy.global_position.distance_to(player.global_position) <= 110.0 * player.area_radius:
+				enemy.apply_infection(player.attack_damage * 0.25 * get_power("spore_release") * player.status_potency, 3.0)
+	if relic_ids.has("volatile_shield") and previous_shield > 0.0 and player.health_component.total_shield() <= 0.0 and _ready_event("volatile_shield", 3.0):
+		_pulse(player.global_position, 120.0, player.attack_damage * get_power("volatile_shield"), true)
+		_on_energy_activation()
 	if not relic_ids.has("porcupine") or _porcupine_cooldown > 0.0:
 		return
 	_porcupine_cooldown = 5.0
@@ -175,6 +242,7 @@ func on_damaged() -> void:
 		var direction := Vector2.RIGHT.rotated(TAU * float(index) / float(count))
 		var spike := CombatProjectile.new()
 		spike.source = player
+		spike.secondary = true
 		spike.direction = direction
 		spike.speed = 400.0
 		spike.lifetime = 1.1
@@ -205,7 +273,7 @@ func _tick_aura() -> void:
 		var enemy := node as EnemyActor
 		if enemy != null and enemy.is_alive() and player.global_position.distance_to(enemy.global_position) <= radius:
 			var hit := player.roll_attack_hit(player.attack_damage * 0.45 * get_power("aura"))
-			enemy.take_damage(float(hit["damage"]), bool(hit["critical"]), player)
+			enemy.take_damage(float(hit["damage"]), bool(hit["critical"]), player, true, true)
 
 
 # fires a lingering railgun beam through the highest-health target and beyond
@@ -234,7 +302,7 @@ func _fire_piercing_shot() -> void:
 
 # returns the number of orbiting metal pieces at the current relic level
 func _metal_count() -> int:
-	return 2 + get_level("metallokinesis")
+	return 2 + get_level("metallokinesis") + _orbit_bonus
 
 
 # positions each metal piece evenly around the player's orbit
@@ -275,7 +343,7 @@ func _chain_lightning(first_enemy: EnemyActor) -> void:
 			break
 		_draw_lightning(source_position, target.global_position)
 		var hit := player.roll_attack_hit(player.attack_damage * 0.5 * get_power("chain_lightning"))
-		target.take_damage(float(hit["damage"]), bool(hit["critical"]), player, false)
+		target.take_damage(float(hit["damage"]), bool(hit["critical"]), player, false, true)
 		hit_ids.append(target.get_instance_id())
 		source_position = target.global_position
 
@@ -312,3 +380,285 @@ func _tick_gravity_well(delta: float) -> void:
 		if enemy != null and enemy.is_alive() and enemy.global_position.distance_to(_gravity_position) < radius:
 			enemy.apply_gravity_pull(_gravity_position, 180.0 * get_power("gravity_well") * player.status_potency, 0.15)
 	queue_redraw()
+
+
+# returns the current periodic activation interval for an augmentation
+func get_period(relic_id: String) -> float:
+	return maxf(0.5, float(PERIODS.get(relic_id, 1.0)) / (1.0 + 0.12 * float(maxi(0, get_level(relic_id) - 1))))
+
+
+# starts an event cooldown only when the effect is ready
+func _ready_event(id: String, cooldown: float) -> bool:
+	if float(_timers.get(id, 0.0)) > 0.0:
+		return false
+	_timers[id] = cooldown
+	return true
+
+
+# advances augmentation timers and tracks movement and shield charge
+func _tick_augmentations(delta: float) -> void:
+	_engineering_boost = maxf(0.0, _engineering_boost - delta)
+	_energy_boost = maxf(0.0, _energy_boost - delta)
+	_adaptation_time = maxf(0.0, _adaptation_time - delta)
+	_evolution_time = maxf(0.0, _evolution_time - delta)
+	_orbit_bonus_time = maxf(0.0, _orbit_bonus_time - delta)
+	if _evolution_time <= 0.0 and not relic_ids.has("apex_evolution"):
+		_evolution_stacks = 0
+	if _orbit_bonus_time <= 0.0:
+		_orbit_bonus = 0
+	for id in _timers.keys():
+		var rate := 1.5 if id in ENGINEERING_TIMERS and _engineering_boost > 0.0 else 1.0
+		_timers[id] = maxf(0.0, float(_timers[id]) - delta * rate)
+		if PERIODS.has(id) and float(_timers[id]) <= 0.0:
+			_timers[id] = get_period(id)
+			_activate_periodic(str(id))
+	if relic_ids.has("kinetic_charging") and _position_initialized:
+		_movement_charge += minf(100.0, player.global_position.distance_to(_previous_position))
+		if _movement_charge >= 500.0:
+			_movement_charge -= 500.0
+			_pulse(player.global_position, 100.0, player.attack_damage * 0.7 * get_power("kinetic_charging"), true)
+			_on_energy_activation()
+	_previous_position = player.global_position
+	_position_initialized = true
+	var shield := player.health_component.shield
+	if relic_ids.has("shield_conversion"):
+		_shield_charge += maxf(0.0, shield - _last_shield)
+		if _shield_charge >= 2.0 and _ready_event("shield_conversion", 1.0):
+			_shield_charge -= 2.0
+			_pulse(player.global_position, 105.0, player.attack_damage * 0.6 * get_power("shield_conversion"), true)
+			_on_energy_activation()
+	_last_shield = player.health_component.shield
+
+
+# runs timed engineering, biological, and energy effects
+func _activate_periodic(id: String) -> void:
+	var power := get_power(id)
+	var targets := player.basic_attack.get_nearest_enemies()
+	var target: EnemyActor = targets[0] if not targets.is_empty() else null
+	match id:
+		"meteor":
+			_spawn_meteor()
+		"combat_drone", "twin_drones":
+			if target != null:
+				var offset := Vector2(-30.0, -24.0) if id == "combat_drone" else Vector2(30.0, -24.0)
+				var origin := player.global_position + offset
+				var hit := player.roll_attack_hit(player.attack_damage * 0.8 * power)
+				_spawn_round(origin, (target.global_position - origin).normalized(), float(hit["damage"]), 1, [], 470.0, bool(hit["critical"]), true)
+		"target_scanner":
+			if target != null:
+				target.mark_weak_point(0.5 * power, 4.0)
+		"sniper":
+			for enemy in targets:
+				if enemy.health_component.max_health > target.health_component.max_health:
+					target = enemy
+			if target != null:
+				var hit := player.roll_attack_hit(player.attack_damage * 1.8 * power)
+				_spawn_round(player.global_position, (target.global_position - player.global_position).normalized(), float(hit["damage"]), 3, [], 900.0, bool(hit["critical"]), true)
+		"execution":
+			for enemy in targets:
+				if enemy.health_component.health / enemy.health_component.max_health <= 0.35:
+					_draw_lightning(player.global_position, enemy.global_position)
+					var hit := player.roll_attack_hit(player.attack_damage * 2.0 * power)
+					enemy.take_damage(float(hit["damage"]), bool(hit["critical"]), player)
+					break
+		"parallel_processing":
+			_engineering_boost = maxf(_engineering_boost, 3.0 * power)
+		"autonomous_network":
+			for index in range(mini(3, targets.size())):
+				var enemy := targets[index]
+				var hit := player.roll_attack_hit(player.attack_damage * power)
+				_spawn_round(player.global_position, (enemy.global_position - player.global_position).normalized(), float(hit["damage"]), 1, [], 470.0, bool(hit["critical"]), true)
+		"recursive_targeting":
+			if target != null:
+				var hit := player.roll_attack_hit(player.attack_damage * 1.4 * power, 0.5)
+				_draw_lightning(player.global_position, target.global_position)
+				target.take_damage(float(hit["damage"]), bool(hit["critical"]), player)
+		"singularity_core":
+			for other in ENGINEERING_TIMERS:
+				if other != id and _timers.has(other):
+					_timers[other] = maxf(0.15, float(_timers[other]) - 1.5 * power)
+		"regenerative_tissue":
+			player.health_component.heal(0.8 * power)
+		"symbiotic_organism":
+			var heal_amount := 1.0 * power
+			var excess := maxf(0.0, heal_amount - (player.health_component.max_health - player.health_component.health))
+			player.health_component.heal(heal_amount)
+			if excess > 0.0 and target != null:
+				_spawn_round(player.global_position, (target.global_position - player.global_position).normalized(), player.attack_damage * excess)
+		"capacitor":
+			if target != null:
+				_pulse(player.global_position, 130.0, player.attack_damage * power, true)
+				_on_energy_activation()
+		"reactor_overload":
+			_energy_boost = 3.0
+			_on_energy_activation()
+		"salvage_drone":
+			for index in range(mini(3, targets.size())):
+				_spawn_round(player.global_position, (targets[index].global_position - player.global_position).normalized(), player.attack_damage * 0.65 * power)
+		"cybernetics":
+			player.health_component.heal(0.7 * power)
+			_restore_armor(power)
+		"overclock":
+			if player.health_component.shield_capacity > 0.0 and player.health_component.shield >= player.health_component.shield_capacity - 0.01:
+				_engineering_boost = maxf(_engineering_boost, 3.0 * power)
+		"metabolism":
+			player.health_component.heal(0.5 * power)
+			_pulse(player.global_position, 110.0, player.attack_damage * 0.7 * power, true)
+			_on_energy_activation()
+
+
+# spawns a secondary round safely even during a collision callback
+func _spawn_round(origin: Vector2, direction: Vector2, damage: float, hits: int = 1, excluded: Array[int] = [], speed: float = 470.0, critical: bool = false, direct: bool = false) -> void:
+	var root := player.get_parent() as Node2D
+	if root == null:
+		return
+	var projectile := CombatProjectile.new()
+	projectile.source = player
+	projectile.secondary = not direct
+	projectile.direct_procs = direct
+	projectile.critical_hit = critical
+	projectile.direction = direction if direction != Vector2.ZERO else Vector2.RIGHT
+	projectile.damage = damage
+	projectile.max_hits = hits
+	projectile.speed = speed
+	projectile.lifetime = 1.5
+	projectile.excluded_targets.assign(excluded)
+	projectile.position = root.to_local(origin)
+	root.call_deferred("add_child", projectile)
+
+
+# generates fragments and ricochets without allowing secondary rounds to repeat them
+func on_projectile_hit(projectile: CombatProjectile, enemy: EnemyActor) -> void:
+	if relic_ids.has("fragmentation") and projectile.primary and not enemy.is_alive():
+		var count := get_fragment_count()
+		for index in range(count):
+			_spawn_round(enemy.global_position, Vector2.RIGHT.rotated(TAU * float(index) / float(count)), projectile.damage * 0.3, 1, [enemy.get_instance_id()])
+	if not projectile.primary:
+		return
+	if relic_ids.has("splinter"):
+		var count := get_split_count()
+		for index in range(count):
+			var angle := lerpf(-0.65, 0.65, float(index) / float(count - 1))
+			_spawn_round(enemy.global_position, projectile.direction.rotated(angle), projectile.damage * 0.3, 1, [enemy.get_instance_id()])
+	if relic_ids.has("rebound"):
+		var next: EnemyActor
+		var best := 200.0 * get_power("rebound") * player.area_radius
+		for candidate in player.basic_attack.get_nearest_enemies():
+			var distance := candidate.global_position.distance_to(enemy.global_position)
+			if candidate != enemy and distance < best:
+				best = distance
+				next = candidate
+		if next != null:
+			_spawn_round(enemy.global_position, (next.global_position - enemy.global_position).normalized(), projectile.damage * 0.65, 1, [enemy.get_instance_id()])
+	if relic_ids.has("charged_rounds") and _ready_event("charged_rounds", 1.0):
+		call_deferred("_pulse", enemy.global_position, 75.0, projectile.damage * 0.4 * get_power("charged_rounds"), true)
+
+
+# restores armor durability without exceeding its capacity
+func _restore_armor(amount: float) -> void:
+	armor_durability = minf(armor_capacity, armor_durability + amount)
+
+
+# spends armor and applies temporary biological resistance before shields
+func mitigate_damage(amount: float) -> float:
+	var reduced := amount
+	if _adaptation_time > 0.0:
+		reduced *= 1.0 - minf(0.45, 0.15 * get_power("adaptive_membrane"))
+	var absorbed := minf(armor_durability, reduced * 0.35)
+	armor_durability -= absorbed
+	return reduced - absorbed
+
+
+# rewards kills and spreads infection without recursive direct-hit procs
+func on_enemy_defeated(enemy: EnemyActor) -> void:
+	if not player.is_alive():
+		return
+	if relic_ids.has("salvage_recovery"):
+		_restore_armor(0.35 * get_power("salvage_recovery"))
+	if relic_ids.has("bio_armor"):
+		_restore_armor(0.4 * get_power("bio_armor"))
+		player.health_component.heal(0.1 * get_power("bio_armor"))
+	if relic_ids.has("contagion") and enemy.infection_time > 0.0:
+		for target in player.basic_attack.get_nearest_enemies():
+			if target.global_position.distance_to(enemy.global_position) <= 110.0 * player.area_radius:
+				target.apply_infection(enemy.infection_dps * minf(1.0, 0.65 * get_power("contagion")), 2.5)
+	if relic_ids.has("rapid_evolution"):
+		_evolution_stacks = mini(10, _evolution_stacks + 1)
+		_evolution_time = 6.0
+	if relic_ids.has("metallokinesis"):
+		_orbit_bonus = mini(4, _orbit_bonus + 1)
+		_orbit_bonus_time = 5.0
+
+
+# calculates conditional damage bonuses without changing permanent base stats
+func get_damage_multiplier() -> float:
+	var bonus := 0.0
+	if relic_ids.has("walking_fortress"):
+		bonus += 0.025 * armor_capacity * get_power("walking_fortress")
+	if relic_ids.has("rapid_evolution"):
+		var evolution := 0.025 * get_power("rapid_evolution")
+		if relic_ids.has("apex_evolution"):
+			evolution *= 1.0 + 0.5 * get_power("apex_evolution")
+		bonus += float(_evolution_stacks) * evolution
+	return 1.0 + bonus
+
+
+# speeds up the basic attack while the player is missing health
+func get_attack_speed_multiplier() -> float:
+	if not relic_ids.has("predatory_response"):
+		return 1.0
+	var missing := 1.0 - player.health_component.health / player.health_component.max_health
+	return 1.0 + missing * 0.5 * get_power("predatory_response")
+
+
+# damages enemies within a pulse and displays a short-lived placeholder ring
+func _pulse(origin: Vector2, radius: float, damage: float, energy: bool) -> void:
+	if not player.is_alive():
+		return
+	radius *= player.area_radius
+	for enemy in player.basic_attack.get_nearest_enemies():
+		if enemy.global_position.distance_to(origin) <= radius:
+			enemy.take_damage(damage, false, player, false, energy)
+	var ring := Line2D.new()
+	ring.width = 3.0
+	ring.default_color = Color(0.4, 0.8, 1.0) if energy else Color(0.7, 0.9, 0.5)
+	player.get_parent().add_child(ring)
+	ring.global_position = origin
+	for index in range(33):
+		ring.add_point(Vector2.RIGHT.rotated(TAU * float(index) / 32.0) * radius)
+	var tween := get_tree().create_tween()
+	tween.tween_property(ring, "modulate:a", 0.0, 0.25)
+	tween.tween_callback(ring.queue_free)
+
+
+# limits energy kill explosions to avoid unlimited cascading damage
+func on_energy_kill(origin: Vector2) -> void:
+	if relic_ids.has("plasma_cascade") and _ready_event("plasma_cascade", 0.6):
+		_on_energy_activation()
+		call_deferred("_pulse", origin, 95.0, player.attack_damage * 0.8 * get_power("plasma_cascade"), true)
+
+
+# restores shield and advances other energy timers with a shared cooldown
+func _on_energy_activation() -> void:
+	if not relic_ids.has("perpetual_reactor") or not _ready_event("perpetual_reactor", 1.0):
+		return
+	var power := get_power("perpetual_reactor")
+	var health := player.health_component
+	health.shield = minf(health.shield_capacity, health.shield + 0.5 * power)
+	health.changed.emit()
+	for id in ["capacitor", "reactor_overload"]:
+		if _timers.has(id):
+			_timers[id] = maxf(0.15, float(_timers[id]) - 0.3 * power)
+	_aura_timer = maxf(0.15, _aura_timer - 0.3 * power)
+	_railgun_timer = maxf(0.15, _railgun_timer - 0.3 * power)
+	_gravity_timer = maxf(0.15, _gravity_timer - 0.3 * power)
+
+
+# returns the current fragment count without changing the 30 percent damage ratio
+func get_fragment_count() -> int:
+	return 5 + maxi(0, get_level("fragmentation") - 1) + int(floor(GameCatalog.rarity_scale(get_rarity("fragmentation")) - 1.0))
+
+
+# returns the number of impact fragments at the current level and rarity
+func get_split_count() -> int:
+	return 2 + int(floor(float(maxi(0, get_level("splinter") - 1)) / 2.0)) + int(floor(GameCatalog.rarity_scale(get_rarity("splinter")) - 1.0))

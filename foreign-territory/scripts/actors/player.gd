@@ -127,11 +127,13 @@ func _try_dash() -> void:
 
 # reduces player health unless a dash or recent hit prevents damage
 func take_damage(amount: float) -> void:
-	if _invulnerable_time > 0.0:
+	if _invulnerable_time > 0.0 or not is_alive():
 		return
-	health_component.take_damage(amount)
+	var previous_shield := health_component.total_shield()
+	health_component.take_damage(relic_controller.mitigate_damage(amount))
 	_invulnerable_time = 0.45
-	relic_controller.on_damaged()
+	if is_alive():
+		relic_controller.on_damaged(previous_shield)
 	status_changed.emit()
 
 
@@ -170,6 +172,8 @@ func apply_stat_upgrade(stat: String, value: float) -> void:
 
 # rolls critical damage and converts excess special crit chance into extra crit damage
 func roll_attack_hit(base_damage: float, bonus_crit_chance: float = 0.0) -> Dictionary:
+	if relic_controller != null:
+		base_damage *= relic_controller.get_damage_multiplier()
 	var chance := crit_chance + bonus_crit_chance
 	var excess := maxf(0.0, chance - 1.0)
 	var critical := randf() < minf(1.0, chance)

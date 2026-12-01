@@ -22,6 +22,11 @@ var _crit_flash_time: float = 0.0
 var _pull_target: Vector2 = Vector2.ZERO
 var _pull_strength: float = 0.0
 var _pull_time: float = 0.0
+var weak_point_bonus: float = 0.0
+var weak_point_time: float = 0.0
+var infection_time: float = 0.0
+var infection_dps: float = 0.0
+var _infection_tick: float = 0.5
 
 
 # configures the enemy type and room difficulty before it enters the scene
@@ -86,6 +91,8 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_crit_flash_time = maxf(0.0, _crit_flash_time - delta)
 	_tick_burn(delta)
+	_tick_infection(delta)
+	weak_point_time = maxf(0.0, weak_point_time - delta)
 	if player == null or not player.is_alive() or not is_alive():
 		velocity = Vector2.ZERO
 		return
@@ -130,6 +137,10 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, radius + 5.0, 0.0, TAU, 32, Color(0.35, 0.78, 1.0), 4.0)
 	if _crit_flash_time > 0.0:
 		draw_arc(Vector2.ZERO, radius + 3.0, 0.0, TAU, 32, Color(1.0, 0.83, 0.25), 4.0)
+	if weak_point_time > 0.0:
+		draw_arc(Vector2.ZERO, radius + 8.0, 0.0, TAU, 32, Color(1.0, 0.9, 0.25), 2.0)
+	if infection_time > 0.0:
+		draw_circle(Vector2(0.0, 6.0), 5.0, Color(0.35, 1.0, 0.45))
 	draw_circle(Vector2(0.0, -4.0), 4.0, Color(0.22, 0.1, 0.2))
 	if armor_component != null and armor_component.armor > 0.0:
 		var armor_ratio := armor_component.armor / armor_component.max_armor
@@ -153,9 +164,12 @@ func _fire_projectile(direction: Vector2) -> void:
 
 
 # applies damage, armor mitigation, and optional player relic effects
-func take_damage(amount: float, is_critical: bool = false, attacker: PlayerController = null, trigger_relics: bool = true) -> void:
+func take_damage(amount: float, is_critical: bool = false, attacker: PlayerController = null, trigger_relics: bool = true, energy_hit: bool = false, direct_hit: bool = false) -> void:
 	if amount <= 0.0 or not is_alive():
 		return
+	if (trigger_relics or direct_hit) and attacker != null and weak_point_time > 0.0:
+		amount *= 1.0 + weak_point_bonus
+		weak_point_time = 0.0
 	var remaining := amount
 	if armor_component != null:
 		var armor_multiplier := 1.0
@@ -164,6 +178,8 @@ func take_damage(amount: float, is_critical: bool = false, attacker: PlayerContr
 		remaining = armor_component.absorb_damage(amount, armor_multiplier)
 	_show_damage_feedback(remaining, is_critical)
 	health_component.take_damage(remaining)
+	if not is_alive() and energy_hit and attacker != null and attacker.relic_controller != null:
+		attacker.relic_controller.on_energy_kill(global_position)
 	if trigger_relics and attacker != null and attacker.relic_controller != null:
 		attacker.relic_controller.on_enemy_hit(self)
 
@@ -230,5 +246,35 @@ func is_alive() -> bool:
 # reports the enemy's reward values and removes it from the level
 func _on_died() -> void:
 	remove_from_group("enemies")
+	if is_instance_valid(player) and player.relic_controller != null:
+		player.relic_controller.on_enemy_defeated(self)
 	defeated.emit(self, xp_reward, tier)
 	queue_free()
+
+
+# marks the enemy for one amplified direct hit
+func mark_weak_point(bonus: float, duration: float) -> void:
+	weak_point_bonus = maxf(weak_point_bonus if weak_point_time > 0.0 else 0.0, bonus)
+	weak_point_time = maxf(weak_point_time, duration)
+
+
+# applies infection separately from burning
+func apply_infection(dps: float, duration: float) -> void:
+	if not is_alive():
+		return
+	infection_dps = maxf(infection_dps if infection_time > 0.0 else 0.0, dps)
+	infection_time = maxf(infection_time, duration)
+
+
+# ticks infection without triggering direct-hit effects
+func _tick_infection(delta: float) -> void:
+	if infection_time <= 0.0 or not is_alive():
+		return
+	_infection_tick -= delta
+	if _infection_tick <= 0.0:
+		_infection_tick += 0.5
+		take_damage(infection_dps * 0.5, false, player, false)
+	infection_time = maxf(0.0, infection_time - delta)
+	if infection_time <= 0.0:
+		infection_dps = 0.0
+		_infection_tick = 0.5
