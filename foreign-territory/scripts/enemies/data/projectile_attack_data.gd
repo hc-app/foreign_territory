@@ -1,14 +1,15 @@
 extends AttackData
 class_name ProjectileAttackData
 
+# single for now, prioritize other things
 enum Pattern {SINGLE, FAN, RING, SPIRAL}
 
 @export_group("Pattern")
 @export var pattern: Pattern = Pattern.SINGLE
 @export_range(1, 64) var projectile_count: int = 1
-# # total arc the volley is spread across, for FAN
+# total arc the volley is spread across, for FAN
 # wip
-# # added to the aim angle each volley, for ATLAS-style rotating spirals
+# added to the aim angle each volley, for ATLAS-style rotating spirals
 # wip
 
 @export_group("Projectile")
@@ -39,15 +40,10 @@ func get_muzzle_offset() -> float:
 # returns one direction per projectile
 func get_directions(aim: Vector2, volley_index: int = 0) -> Array[Vector2]:
 	# TODO: SINGLE -> [aim]
-    # If there is time
-        # TODO: FAN    -> projectile_count across spread_degrees, centred on aim
-        # TODO: RING   -> projectile_count across TAU
-        # TODO: SPIRAL -> RING rotated by volley_index * spiral_step_degrees
+	# If there is time
 	return [aim]
 
 # returns where to aim given target's position and velocity(or directional speed lol)
 func resolve_aim(origin: Vector2, target_position: Vector2, target_velocity: Vector2) -> Vector2:
 	# TODO: when lead_target, solve the intercept against resolve_speed()
 	return (target_position - origin).normalized()
-
-    
