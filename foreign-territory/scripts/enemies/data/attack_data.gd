@@ -1,3 +1,32 @@
+extends Resource
+class_name AttackData
+
+enum Kind { LUNGE, SHOOT, CHARGE, SWOOP, ERUPT, SWEEP, SUMMON }
+
+@export var id: StringName = &""
+@export var kind: Kind = Kind.LUNGE
+
+@export_group("Range (tiles)")
+@export_range(0.0, 40.0, 0.5) var range_min_tiles: float = 0.0
+@export_range(0.0, 40.0, 0.5) var range_max_tiles: float = 3.0
+
+@export_group("Timing (seconds)")
+# telegraph window
+@export_range(0.0, 5.0, 0.05) var windup: float = 0.5
+# how long attack lasts
+@export_range(0.0, 5.0, 0.05) var active: float = 0.25
+# punish window
+@export_range(0.0, 5.0, 0.05) var recover: float = 0.4
+@export_range(0.0, 20.0, 0.1) var cooldown: float = 3.0
+# back to back
+@export_range(1, 5) var repeats: int = 1
+
+@export_group("Damage")
+@export var damage_hearts: float = 0.5
+# false = ignore the 3 attackers at once limit
+@export var uses_token: bool = true
+
+
 # Old code
 
 # extends Resource
