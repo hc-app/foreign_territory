@@ -60,7 +60,7 @@ func _setup_input() -> void:
 				InputMap.action_add_event(action, event)
 
 
-# grants testing rewards through debug-only keyboard shortcuts
+# grants testing rewards and advances waves through debug-only keyboard shortcuts
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not OS.is_debug_build() or progression == null or player == null or hud == null:
 		return
@@ -73,6 +73,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_on_pickup_collected("relic")
 		KEY_SEMICOLON:
 			progression.add_experience(progression.experience_required() - progression.experience)
+		KEY_L:
+			if director != null:
+				director.debug_advance_wave()
 		_:
 			return
 	get_viewport().set_input_as_handled()
