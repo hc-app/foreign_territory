@@ -35,12 +35,12 @@ enum MoveStyle { CHASE, KEEP_DISTANCE, REPOSITION, SNATCH, ORBIT, BURROW, STATIO
 @export var boss_phases: Array[BossPhase] = []
 
 @export_group("Splitting")
-# HP fractions in DESCENDING order, e.g. [0.66, 0.33]; [0.0] = on death
+# HP fractions in descending order
 @export var split_at: Array[float] = []
 @export var split_into: EnemyData
 @export var split_count: int = 0
 @export var speed_gain_per_split: float = 0.0
-# Crow Murder: the flock is gone once it has split
+# Crow Murder, flock is gone once it has split
 @export var dies_after_last_split: bool = false
 
 @export_group("Horde")
@@ -49,6 +49,46 @@ enum MoveStyle { CHASE, KEEP_DISTANCE, REPOSITION, SNATCH, ORBIT, BURROW, STATIO
 
 @export_group("Rewards")
 @export var xp_reward: int = 5
+
+# starting health in HealthComponent units
+func resolve_health(floor_number: int, room_number: int, tier_multiplier: float = 1.0) -> float:
+	var scalar := EnemyConstants.get_level_scalar(floor_number, room_number)
+	return maxf(1.0, base_hits * EnemyConstants.hit() * scalar * tier_multiplier)
+
+
+# move speed (capped depth bonus so late enemies stay dodgeable)
+func resolve_move_speed(floor_number: int, room_number: int, tier_multiplier: float = 1.0) -> float:
+	var scalar := minf(1.65, EnemyConstants.get_level_scalar(floor_number, room_number))
+	return move_speed * scalar * tier_multiplier
+
+
+# experience on death
+func resolve_xp(floor_number: int, tier_multiplier: float = 1.0) -> int:
+	return int(round(float(xp_reward + floor_number * 2) * tier_multiplier))
+
+
+# flocking separation radius
+func get_separation_radius() -> float:
+	return EnemyConstants.tiles_to_pixels(separation_radius_tiles)
+
+
+# how many instances a spawn draw creates
+func roll_pack_size() -> int:
+	var low := maxi(1, pack_size.x)
+	return randi_range(low, maxi(low, pack_size.y))
+
+# list of authoring mistakes
+func validate() -> PackedStringArray:
+	var problems := PackedStringArray()
+	if String(id).is_empty():
+		problems.append("id is empty")
+	if base_hits <= 0.0:
+		problems.append("base_hits must be greater than zero")
+	if not split_at.is_empty() and (split_into == null or split_count <= 0):
+		problems.append("split_at is set but split_into/split_count are not")
+	if pack_size.y < pack_size.x:
+		problems.append("pack_size.y is smaller than pack_size.x")
+	return problems
 
 
 # Old code
