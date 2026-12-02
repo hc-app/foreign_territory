@@ -127,6 +127,7 @@ func _start_run(endless_mode: bool = false) -> void:
 	hud.restart_requested.connect(_restart_run)
 	hud.menu_requested.connect(_show_menu)
 	progression.reward_applied.connect(hud.show_message)
+	progression.leveled_up.connect(_on_pickup_collected.bind("upgrade"))
 	director.room_started.connect(_on_room_started)
 	director.room_cleared.connect(_on_room_cleared)
 	director.room_change_requested.connect(_on_room_change_requested)
