@@ -205,6 +205,10 @@ texture = ExtResource("1_xs2qd")
 20:6/0 = 0
 21:6/0 = 0
 20:5/0 = 0
+10:13/0 = 0
+9:13/0 = 0
+10:14/0 = 0
+9:14/0 = 0
 
 [resource]
 sources/0 = SubResource("TileSetAtlasSource_wrwrp")
