@@ -1,0 +1,22 @@
+[gd_scene format=4]
+
+[ext_resource type="Script" uid="uid://bygy15r2gktxj" path="res://scripts/world/level.gd" id="1_level"]
+[ext_resource type="TileSet" uid="uid://btjsaf6mf3rq1" path="res://resources/world_environment/tile_set.tres" id="2_tiles"]
+
+[node name="LevelRoom" type="Node2D"]
+y_sort_enabled = true
+script = ExtResource("1_level")
+
+[node name="Ground" type="TileMapLayer" parent="."]
+z_index = -1
+tile_set = ExtResource("2_tiles")
+
+[node name="Walls" type="TileMapLayer" parent="."]
+y_sort_enabled = true
+tile_set = ExtResource("2_tiles")
+
+[node name="Level_Objects" type="TileMapLayer" parent="."]
+y_sort_enabled = true
+tile_set = ExtResource("2_tiles")
+
+[node name="Camera2D" type="Camera2D" parent="."]

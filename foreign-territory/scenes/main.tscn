@@ -1,8 +1,10 @@
 [gd_scene format=3 uid="uid://b5hekvq7u7vor"]
 
 [ext_resource type="Script" uid="uid://cp1fafboqrkbc" path="res://scripts/main.gd" id="1_main"]
-[ext_resource type="PackedScene" path="res://scenes/world_environment/level_01_suburb.tscn" id="2_level01"]
+[ext_resource type="PackedScene" uid="uid://rxm1yn3vml0t" path="res://scenes/world_environment/level_template.tscn" id="2_start"]
+[ext_resource type="PackedScene" path="res://scenes/world_environment/level_room.tscn" id="3_room"]
 
 [node name="Main" type="Node2D" unique_id=173959654]
 script = ExtResource("1_main")
-start_room_scene = ExtResource("2_level01")
+start_room_scene = ExtResource("2_start")
+room_scenes = Array[PackedScene]([ExtResource("3_room")])
