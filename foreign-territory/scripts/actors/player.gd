@@ -10,6 +10,7 @@ const BASE_SPEED = 230.0
 const BASE_ATTACK_INTERVAL = 0.5
 const BASE_CRIT_CHANCE = 0.05
 const BASE_CRIT_DAMAGE = 0.5
+const DAMAGE_FLASH_DURATION = 0.25
 
 var attack_damage: float = BASE_DAMAGE
 var move_speed: float = BASE_SPEED
@@ -33,6 +34,8 @@ var _dash_direction: Vector2 = Vector2.RIGHT
 var _dash_time_left: float = 0.0
 var _dash_recharge_time: float = 0.0
 var _invulnerable_time: float = 0.0
+var _damage_flash_time: float = 0.0
+var _damage_flash_color: Color = Color(1.0, 0.18, 0.18)
 
 
 # sets up movement collision, combat, and the player's permanent bonuses
@@ -67,6 +70,7 @@ func _physics_process(delta: float) -> void:
 	if not is_alive():
 		return
 	_invulnerable_time = maxf(0.0, _invulnerable_time - delta)
+	_damage_flash_time = maxf(0.0, _damage_flash_time - delta)
 	if dash_charges < max_dash_charges:
 		_dash_recharge_time -= delta
 		if _dash_recharge_time <= 0.0:
@@ -85,7 +89,7 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 
-# draws the player, equipped aura, and shield strength around the body
+# draws the player, equipped aura, shield strength, and damage flash around the body
 func _draw() -> void:
 	if relic_controller != null and relic_controller.relic_ids.has("aura"):
 		var radius := (88.0 + 10.0 * float(relic_controller.get_level("aura") - 1)) * area_radius
@@ -104,6 +108,10 @@ func _draw() -> void:
 	var color := Color(0.52, 0.98, 0.67)
 	if _invulnerable_time > 0.0:
 		color = Color(0.67, 0.85, 1.0)
+	if _damage_flash_time > 0.0:
+		var strength := clampf(_damage_flash_time / DAMAGE_FLASH_DURATION, 0.0, 1.0)
+		color = color.lerp(_damage_flash_color, strength)
+		draw_arc(Vector2.ZERO, 32.0, 0.0, TAU, 48, Color(_damage_flash_color, strength), 3.0)
 	draw_circle(Vector2.ZERO, 16.0, color)
 	draw_circle(Vector2(-6, -4), 3.0, Color(0.12, 0.18, 0.25))
 	draw_circle(Vector2(6, -4), 3.0, Color(0.12, 0.18, 0.25))
@@ -127,11 +135,21 @@ func _try_dash() -> void:
 
 # reduces player health unless a dash or recent hit prevents damage
 func take_damage(amount: float) -> void:
-	if _invulnerable_time > 0.0:
+	if _invulnerable_time > 0.0 or not is_alive():
 		return
-	health_component.take_damage(amount)
+	var previous_shield := health_component.total_shield()
+	var previous_health := health_component.health
+	health_component.take_damage(relic_controller.mitigate_damage(amount))
+	if health_component.health < previous_health:
+		_damage_flash_color = Color(1.0, 0.18, 0.18)
+		_damage_flash_time = DAMAGE_FLASH_DURATION
+	elif health_component.total_shield() < previous_shield:
+		_damage_flash_color = Color(0.2, 0.95, 1.0)
+		_damage_flash_time = DAMAGE_FLASH_DURATION
+	queue_redraw()
 	_invulnerable_time = 0.45
-	relic_controller.on_damaged()
+	if is_alive():
+		relic_controller.on_damaged(previous_shield)
 	status_changed.emit()
 
 
@@ -170,6 +188,8 @@ func apply_stat_upgrade(stat: String, value: float) -> void:
 
 # rolls critical damage and converts excess special crit chance into extra crit damage
 func roll_attack_hit(base_damage: float, bonus_crit_chance: float = 0.0) -> Dictionary:
+	if relic_controller != null:
+		base_damage *= relic_controller.get_damage_multiplier()
 	var chance := crit_chance + bonus_crit_chance
 	var excess := maxf(0.0, chance - 1.0)
 	var critical := randf() < minf(1.0, chance)
@@ -192,6 +212,8 @@ func get_dash_recharge_ratio() -> float:
 # applies meta-upgrade levels once at the beginning of a run
 func _apply_meta_upgrades() -> void:
 	for entry in GameCatalog.META_UPGRADES:
+		if entry["stat"] == "reward_option":
+			continue
 		var times := GameData.get_level(entry["id"])
 		for i in range(times):
 			apply_stat_upgrade(entry["stat"], float(entry["value"]))
