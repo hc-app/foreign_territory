@@ -1,7 +1,7 @@
-[gd_scene load_steps=5 format=3 uid="uid://rxm1yn3vml0t"]
+[gd_scene format=3 uid="uid://rxm1yn3vml0t"]
 
-[ext_resource type="Script" path="res://scripts/world/level.gd" id="1_level"]
-[ext_resource type="Script" path="res://scripts/actors/player.gd" id="2_player"]
+[ext_resource type="Script" uid="uid://bygy15r2gktxj" path="res://scripts/world/level.gd" id="1_level"]
+[ext_resource type="Script" uid="uid://dd6o4j74v6dvq" path="res://scripts/actors/player.gd" id="2_player"]
 
 [sub_resource type="Environment" id="Environment_gos3o"]
 
