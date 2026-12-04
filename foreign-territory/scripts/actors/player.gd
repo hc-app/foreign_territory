@@ -6,11 +6,12 @@ signal died
 
 const BASE_HEALTH = 8.0
 const BASE_DAMAGE = 3.0
-const BASE_SPEED = 230.0
+const BASE_SPEED = 120.0
 const BASE_ATTACK_INTERVAL = 0.5
 const BASE_CRIT_CHANCE = 0.05
 const BASE_CRIT_DAMAGE = 0.5
 const DAMAGE_FLASH_DURATION = 0.25
+const SPRITE_SCENE = preload("res://scenes/actors/player_sprite.tscn")
 
 var attack_damage: float = BASE_DAMAGE
 var move_speed: float = BASE_SPEED
@@ -20,8 +21,8 @@ var crit_damage: float = BASE_CRIT_DAMAGE
 var luck: float = 0.0
 var area_radius: float = 1.0
 var status_potency: float = 1.0
-var dash_speed: float = 680.0
-var dash_duration: float = 0.18
+var dash_speed: float = 200.0
+var dash_duration: float = 0.4
 var dash_cooldown: float = 1.5
 var max_dash_charges: int = 1
 var dash_charges: int = 1
@@ -30,13 +31,14 @@ var arena_bounds: Rect2 = Rect2(-610, -325, 1220, 650)
 var health_component: HealthComponent
 var basic_attack: BasicAttack
 var relic_controller: RelicController
+var sprite: AnimatedSprite2D
 var _dash_direction: Vector2 = Vector2.RIGHT
 var _dash_time_left: float = 0.0
 var _dash_recharge_time: float = 0.0
 var _invulnerable_time: float = 0.0
 var _damage_flash_time: float = 0.0
 var _damage_flash_color: Color = Color(1.0, 0.18, 0.18)
-
+var _hurt_time: float = 0.0
 
 # sets up movement collision, combat, and the player's permanent bonuses
 func _ready() -> void:
@@ -48,6 +50,9 @@ func _ready() -> void:
 	circle.radius = 14.0
 	collision.shape = circle
 	add_child(collision)
+
+	sprite = SPRITE_SCENE.instantiate() as AnimatedSprite2D
+	add_child(sprite)
 
 	health_component = HealthComponent.new()
 	add_child(health_component)
@@ -71,6 +76,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_invulnerable_time = maxf(0.0, _invulnerable_time - delta)
 	_damage_flash_time = maxf(0.0, _damage_flash_time - delta)
+	_hurt_time = maxf(0.0, _hurt_time - delta)
 	if dash_charges < max_dash_charges:
 		_dash_recharge_time -= delta
 		if _dash_recharge_time <= 0.0:
@@ -86,10 +92,37 @@ func _physics_process(delta: float) -> void:
 		velocity = Input.get_vector("move_left", "move_right", "move_up", "move_down") * move_speed
 	move_and_slide()
 	position = position.clamp(arena_bounds.position, arena_bounds.end)
+	_update_sprite()
 	queue_redraw()
 
 
-# draws the player, equipped aura, shield strength, and damage flash around the body
+# picks the animation and facing direction for the player sprite
+func _update_sprite() -> void:
+	if sprite == null:
+		return
+	if velocity.x != 0.0:
+		sprite.flip_h = velocity.x < 0.0
+	if _dash_time_left > 0.0:
+		sprite.play("dash")
+	elif _hurt_time > 0.0:
+		sprite.play("hurt")
+	elif velocity.length() > 0.0:
+		sprite.play("walk")
+	else:
+		sprite.play("idle")
+
+
+# returns how long an animation takes to play once, based on its frames and FPS
+func _get_animation_length(animation_name: String) -> float:
+	if sprite == null or not sprite.sprite_frames.has_animation(animation_name):
+		return 0.0
+	var fps := sprite.sprite_frames.get_animation_speed(animation_name)
+	if fps <= 0.0:
+		return 0.0
+	return float(sprite.sprite_frames.get_frame_count(animation_name)) / fps
+
+
+# draws the equipped aura, shield strength, and damage flash ring around the sprite
 func _draw() -> void:
 	if relic_controller != null and relic_controller.relic_ids.has("aura"):
 		var radius := (88.0 + 10.0 * float(relic_controller.get_level("aura") - 1)) * area_radius
@@ -105,16 +138,9 @@ func _draw() -> void:
 		if health_component.temporary_shield > 0.0:
 			draw_circle(Vector2.ZERO, 29.0, Color(0.44, 1.0, 0.87, 0.06))
 			draw_arc(Vector2.ZERO, 29.0, 0.0, TAU, 48, Color(0.42, 1.0, 0.91), 2.8)
-	var color := Color(0.52, 0.98, 0.67)
-	if _invulnerable_time > 0.0:
-		color = Color(0.67, 0.85, 1.0)
 	if _damage_flash_time > 0.0:
 		var strength := clampf(_damage_flash_time / DAMAGE_FLASH_DURATION, 0.0, 1.0)
-		color = color.lerp(_damage_flash_color, strength)
 		draw_arc(Vector2.ZERO, 32.0, 0.0, TAU, 48, Color(_damage_flash_color, strength), 3.0)
-	draw_circle(Vector2.ZERO, 16.0, color)
-	draw_circle(Vector2(-6, -4), 3.0, Color(0.12, 0.18, 0.25))
-	draw_circle(Vector2(6, -4), 3.0, Color(0.12, 0.18, 0.25))
 
 
 # tries to spend one dash charge and trigger dash relics
@@ -143,6 +169,10 @@ func take_damage(amount: float) -> void:
 	if health_component.health < previous_health:
 		_damage_flash_color = Color(1.0, 0.18, 0.18)
 		_damage_flash_time = DAMAGE_FLASH_DURATION
+		if is_alive() and sprite != null:
+			_hurt_time = _get_animation_length("hurt")
+			sprite.play("hurt")
+			sprite.frame = 0
 	elif health_component.total_shield() < previous_shield:
 		_damage_flash_color = Color(0.2, 0.95, 1.0)
 		_damage_flash_time = DAMAGE_FLASH_DURATION
@@ -229,6 +259,9 @@ func _on_health_changed() -> void:
 	status_changed.emit()
 
 
-# tells the game to end the run when player health reaches zero
+# plays the death animation and ends the run
 func _on_died() -> void:
+	if sprite != null:
+		sprite.process_mode = Node.PROCESS_MODE_ALWAYS
+		sprite.play("death")
 	died.emit()
