@@ -3,6 +3,13 @@ class_name EnemyActor
 
 signal defeated(enemy: EnemyActor, xp_reward: int, tier: String)
 
+# select sprite scene by enemy type, then enemy kind
+# enemies without an entry keep the placeholder circle
+const SPRITE_SCENES := {
+	"feral_dog": "res://scenes/actors/feral_dog.tscn",
+	"archer": "res://scenes/actors/archer.tscn"
+}
+
 var tier: String = "normal"
 var enemy_kind: String = "melee"
 var enemy_type: String = "melee"
@@ -15,6 +22,8 @@ var xp_reward: int = 5
 var health_component: HealthComponent
 var armor_component: ArmorComponent
 var starts_armored: bool = false
+var sprite: AnimatedSprite2D
+var _action_time: float = 0.0
 var _burn_remaining: float = 0.0
 var _burn_dps: float = 0.0
 var _burn_tick_timer: float = 0.5
@@ -52,6 +61,9 @@ func _ready() -> void:
 	circle.radius = 14.0 if tier == "normal" else (20.0 if tier == "elite" else 32.0)
 	collision.shape = circle
 	add_child(collision)
+	if SPRITE_SCENES.has(enemy_type):
+		sprite = load(SPRITE_SCENES[enemy_type]).instantiate()
+		add_child(sprite)
 	var floor_depth := float(maxi(0, floor_number - 1))
 	var room_depth := float(maxi(0, room_number - 1))
 	var health_scale := pow(2.4, floor_depth) * pow(1.45, room_depth)
@@ -94,6 +106,7 @@ func _ready() -> void:
 # approaches the player with reduced speed nearby until enemy AI is replaced
 func _physics_process(delta: float) -> void:
 	_crit_flash_time = maxf(0.0, _crit_flash_time - delta)
+	_action_time = maxf(0.0, _action_time - delta)
 	_tick_burn(delta)
 	_tick_infection(delta)
 	weak_point_time = maxf(0.0, weak_point_time - delta)
@@ -116,16 +129,33 @@ func _physics_process(delta: float) -> void:
 		if enemy_kind == "ranged" or tier == "boss":
 			if distance <= 370.0:
 				_fire_projectile(to_player.normalized())
+				_play_once("attack")
 				var base_cooldown := 1.7 if tier == "normal" else (0.9 if tier == "elite" else 0.7)
 				_attack_timer = maxf(0.35, base_cooldown * pow(0.82, float(floor_number - 1)))
 		elif distance <= 35.0:
 			player.take_damage(contact_damage)
+			_play_once("attack")
 			_attack_timer = maxf(0.5, 0.9 * pow(0.93, float(floor_number - 1)))
+	if sprite != null:
+		sprite.flip_h = to_player.x < 0.0
+		if _action_time <= 0.0:
+			sprite.play("walk" if velocity.length() > 1.0 else "idle")
 	queue_redraw()
+
+
+# plays attack or hurt once, then lets walk/idle take over again
+func _play_once(animation_name: String) -> void:
+	if sprite == null or not is_alive():
+		return
+	sprite.play(animation_name)
+	sprite.frame = 0
+	_action_time = sprite.sprite_frames.get_frame_count(animation_name) / sprite.sprite_frames.get_animation_speed(animation_name)
 
 
 # draws an enemy body, health bar, and type label with distinct elite and boss colors
 func _draw() -> void:
+	if not is_alive():
+		return
 	var color := Color(0.95, 0.45, 0.37)
 	var radius := 14.0
 	if enemy_kind == "ranged":
@@ -136,7 +166,8 @@ func _draw() -> void:
 	elif tier == "boss":
 		color = Color(0.97, 0.25, 0.57)
 		radius = 32.0
-	draw_circle(Vector2.ZERO, radius, color)
+	if sprite == null:
+		draw_circle(Vector2.ZERO, radius, color)
 	if armor_component != null and armor_component.armor > 0.0:
 		draw_arc(Vector2.ZERO, radius + 5.0, 0.0, TAU, 32, Color(0.35, 0.78, 1.0), 4.0)
 	if _crit_flash_time > 0.0:
@@ -145,7 +176,8 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, radius + 8.0, 0.0, TAU, 32, Color(1.0, 0.9, 0.25), 2.0)
 	if infection_time > 0.0:
 		draw_circle(Vector2(0.0, 6.0), 5.0, Color(0.35, 1.0, 0.45))
-	draw_circle(Vector2(0.0, -4.0), 4.0, Color(0.22, 0.1, 0.2))
+	if sprite == null:
+		draw_circle(Vector2(0.0, -4.0), 4.0, Color(0.22, 0.1, 0.2))
 	if armor_component != null and armor_component.armor > 0.0:
 		var armor_ratio := armor_component.armor / armor_component.max_armor
 		draw_rect(Rect2(-22.0, -radius - 23.0, 44.0 * armor_ratio, 5.0), Color(0.3, 0.8, 1.0))
@@ -200,6 +232,8 @@ func take_damage(amount: float, is_critical: bool = false, attacker: PlayerContr
 		remaining = armor_component.absorb_damage(amount, armor_multiplier)
 	_show_damage_feedback(remaining, is_critical)
 	health_component.take_damage(remaining)
+	if _action_time <= 0.0:
+		_play_once("hurt")
 	if not is_alive() and energy_hit and attacker != null and attacker.relic_controller != null:
 		attacker.relic_controller.on_energy_kill(global_position)
 	if trigger_relics and attacker != null and attacker.relic_controller != null:
@@ -266,13 +300,17 @@ func is_alive() -> bool:
 	return health_component != null and health_component.health > 0.0
 
 
-# reports the enemy's reward values and removes it from the level
+# reports the enemy's reward values, plays the death animation if it has a sprite, then removes it
 func _on_died() -> void:
 	remove_from_group("enemies")
 	if is_instance_valid(player) and player.relic_controller != null:
 		player.relic_controller.on_enemy_defeated(self)
 	defeated.emit(self, xp_reward, tier)
-	queue_free()
+	if sprite == null:
+		queue_free()
+		return
+	sprite.play("death")
+	sprite.animation_finished.connect(queue_free)
 
 
 # marks the enemy for one amplified direct hit

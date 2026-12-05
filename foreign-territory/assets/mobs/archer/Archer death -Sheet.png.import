@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://rvc6xft6mb0y"
-path="res://.godot/imported/MINION_1.png-70f2739dfd48105d8c9eaada8e7c5ae2.ctex"
+uid="uid://b7mqu0ts38nhp"
+path="res://.godot/imported/Archer death -Sheet.png-28cd786fd8a632a03440cbace7f143fc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/mobs/MINION_1.png"
-dest_files=["res://.godot/imported/MINION_1.png-70f2739dfd48105d8c9eaada8e7c5ae2.ctex"]
+source_file="res://assets/mobs/archer/Archer death -Sheet.png"
+dest_files=["res://.godot/imported/Archer death -Sheet.png-28cd786fd8a632a03440cbace7f143fc.ctex"]
 
 [params]
 

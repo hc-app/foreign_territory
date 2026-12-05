@@ -33,7 +33,7 @@ tile_set = ExtResource("3_32cpw")
 [node name="Parallax2D" type="Parallax2D" parent="." unique_id=1685364383]
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=55884763]
-zoom = Vector2(5, 5)
+zoom = Vector2(3, 3)
 
 [node name="DirectionalLight2D" type="DirectionalLight2D" parent="." unique_id=589005344]
 visible = false

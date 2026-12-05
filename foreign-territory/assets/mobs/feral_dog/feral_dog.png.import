@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://rgmax246knk5"
-path="res://.godot/imported/Mushroom-AttackWithStun.png-49b352c7d0d8dbfa729a0991e503e905.ctex"
+uid="uid://bpban6c1xcsiq"
+path="res://.godot/imported/feral_dog.png-479dfbac7e9ca5da1215b9adfd9bfc0a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/mobs/Mushroom with VFX/Mushroom-AttackWithStun.png"
-dest_files=["res://.godot/imported/Mushroom-AttackWithStun.png-49b352c7d0d8dbfa729a0991e503e905.ctex"]
+source_file="res://assets/mobs/feral_dog/feral_dog.png"
+dest_files=["res://.godot/imported/feral_dog.png-479dfbac7e9ca5da1215b9adfd9bfc0a.ctex"]
 
 [params]
 

@@ -9,7 +9,7 @@ const ENEMY_POOLS = [
 	{
 		"normal": [
 			{"id": "feral_dog", "name": "Feral Dog", "kind": "melee"},
-			{"id": "mailbot", "name": "Mailbot", "kind": "ranged"},
+			{"id": "archer", "name": "Archer", "kind": "ranged"},
 		],
 		"boss": {"id": "groundskeeper", "name": "Groundskeeper", "kind": "ranged"},
 	},
@@ -40,7 +40,7 @@ const ENEMY_POOLS = [
 			{"id": "irradiated_roach", "name": "Irradiated Roach", "kind": "melee"},
 			{"id": "security_turret", "name": "Security Turret", "kind": "ranged"},
 			{"id": "irradiated_dog", "name": "Irradiated Dog", "kind": "melee"},
-			{"id": "irradiated_mailbot", "name": "Irradiated Mailbot", "kind": "ranged"},
+			{"id": "irradiated_archer", "name": "Irradiated Archer", "kind": "ranged"},
 			{"id": "irradiated_mole", "name": "Irradiated Mole", "kind": "melee"},
 		],
 		"boss": {"id": "atlas", "name": "ATLAS", "kind": "ranged"},

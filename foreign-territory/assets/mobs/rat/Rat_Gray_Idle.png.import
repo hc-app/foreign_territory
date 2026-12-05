@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c0f4nclcjv30x"
-path="res://.godot/imported/Mushroom-Run.png-733f3fc8cc29b117585df2ca18dc751a.ctex"
+uid="uid://4dia7u7qouh3"
+path="res://.godot/imported/Rat_Gray_Idle.png-b6621a9d0e42a3669c42684d70a0b631.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/mobs/Mushroom with VFX/Mushroom-Run.png"
-dest_files=["res://.godot/imported/Mushroom-Run.png-733f3fc8cc29b117585df2ca18dc751a.ctex"]
+source_file="res://assets/mobs/rat/Rat_Gray_Idle.png"
+dest_files=["res://.godot/imported/Rat_Gray_Idle.png-b6621a9d0e42a3669c42684d70a0b631.ctex"]
 
 [params]
 
