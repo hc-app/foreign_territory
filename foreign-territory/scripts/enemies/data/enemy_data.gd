@@ -89,4 +89,3 @@ func validate() -> PackedStringArray:
 	if pack_size.y < pack_size.x:
 		problems.append("pack_size.y is smaller than pack_size.x")
 	return problems
-

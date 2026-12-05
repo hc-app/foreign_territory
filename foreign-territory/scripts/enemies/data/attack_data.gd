@@ -27,7 +27,7 @@ enum Kind { LUNGE, SHOOT, CHARGE, SWOOP, ERUPT, SWEEP, SUMMON }
 @export var uses_token: bool = true
 
 @export_group("Movement attacks")
-# Lunge / Swoop / Charge speed relative to move_speed
+# Lunge, Swoop, Charge speed relative to move_speed
 @export_range(0.0, 6.0, 0.1) var speed_mult: float = 1.8
 # Charge stops after this distance or at a room edge
 @export_range(0.0, 60.0, 0.5) var max_distance_tiles: float = 12.0
@@ -57,4 +57,3 @@ func is_in_range(distance_pixels: float) -> bool:
 # damage in HealthComponent
 func resolve_damage(scalar: float = 1.0) -> float:
 	return EnemyConstants.hearts_to_damage(damage_hearts) * scalar
-
