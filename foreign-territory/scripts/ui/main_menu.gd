@@ -3,6 +3,8 @@ class_name MainMenu
 
 signal start_requested(endless_mode: bool)
 
+var _custom_open: bool = false
+var _custom_hard: bool = false
 var _shop_open: bool = false
 
 
@@ -40,12 +42,37 @@ func _render() -> void:
 
 	_add_label(layout, "FOREIGN TERRITORY", 30)
 	_add_label(layout, "Meta currency: %d" % GameData.currency, 20)
-	if _shop_open:
-		_build_shop(layout)
+	if _custom_open:
+		_build_custom(layout)
+	elif _shop_open:
+		var scroll := ScrollContainer.new()
+		scroll.custom_minimum_size = Vector2(620, 520)
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		layout.add_child(scroll)
+		var shop := VBoxContainer.new()
+		shop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		shop.add_theme_constant_override("separation", 8)
+		scroll.add_child(shop)
+		_build_shop(shop)
 	else:
 		_add_label(layout, "Alien survival | Top-down roguelite", 17)
-		_add_button(layout, "Start Campaign", func() -> void: start_requested.emit(false))
-		_add_button(layout, "Endless Waves (Testing)", func() -> void: start_requested.emit(true))
+		_add_button(layout, "Easy Mode", func() -> void:
+			GameData.custom_mode = false
+			GameData.difficulty = GameData.Difficulty.EASY
+			start_requested.emit(false))
+		_add_button(layout, "Hard Mode", func() -> void:
+			GameData.custom_mode = false
+			GameData.difficulty = GameData.Difficulty.HARD
+			start_requested.emit(false))
+		_add_button(layout, "Endless Waves (Testing)", func() -> void:
+			GameData.custom_mode = false
+			GameData.difficulty = GameData.Difficulty.EASY
+			start_requested.emit(true))
+		_add_button(layout, "Endless Waves (Hard Testing)", func() -> void:
+			GameData.custom_mode = false
+			GameData.difficulty = GameData.Difficulty.HARD
+			start_requested.emit(true))
+		_add_button(layout, "Custom Testing Mode", _open_custom)
 		_add_button(layout, "Permanent Upgrades", _open_shop)
 		_add_button(layout, "Quit", func() -> void: get_tree().quit())
 		_add_label(layout, "WASD / arrow keys: move   |   Space: dash", 15)
@@ -113,3 +140,79 @@ func _add_button(parent: Node, value: String, callback: Callable) -> Button:
 	button.pressed.connect(callback)
 	parent.add_child(button)
 	return button
+
+
+func _open_custom() -> void:
+	_custom_open = true
+	GameData.custom_settings = GameData.custom_defaults(_custom_hard)
+	_render()
+
+func _build_custom(layout: VBoxContainer) -> void:
+	_add_label(layout, "CUSTOM TESTING MODE", 22)
+	var presets := HBoxContainer.new()
+	layout.add_child(presets)
+	_add_button(presets, "Easy preset", _custom_preset.bind(false))
+	_add_button(presets, "Hard preset", _custom_preset.bind(true))
+	_add_label(layout, "Base: " + ("Hard" if _custom_hard else "Easy"), 16)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(520, 350)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	layout.add_child(scroll)
+	var options := VBoxContainer.new()
+	options.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(options)
+	_custom_toggle(options, "Player attacks", "attacks")
+	_custom_toggle(options, "Player invincibility", "invincible")
+	_custom_toggle(options, "Predictive shooting", "predict")
+	_custom_toggle(options, "Ranged stop-and-shoot (>10 melee)", "stop")
+	_custom_toggle(options, "Charger special attack", "charger")
+	_custom_number(options, "Charge speed", "charge_speed", 50, 2000, 25)
+	_custom_number(options, "Charge preparation (s)", "prepare", 0.1, 5, 0.1)
+	_custom_toggle(options, "Sniper special attack", "sniper")
+	_custom_toggle(options, "Sniper tracks player while aiming", "tracking")
+	_custom_number(options, "Sniper bullet speed", "bullet_speed", 50, 2500, 25)
+	_custom_number(options, "Sniper aim time (s)", "aim", 0.1, 5, 0.1)
+	for key in ["melee", "ranged", "charger_count", "sniper_count", "boss"]:
+		_custom_number(options, str(key).capitalize() + " count", key, 0, 50, 1)
+	_custom_number(options, "Starting floor", "floor", 1, 10, 1)
+	_add_button(layout, "Start Test", _start_custom)
+	_add_button(layout, "Back", func() -> void:
+		_custom_open = false
+		_render())
+
+func _custom_preset(hard: bool) -> void:
+	_custom_hard = hard
+	GameData.custom_settings = GameData.custom_defaults(hard)
+	_render()
+
+func _custom_toggle(parent: Node, title: String, key: String) -> void:
+	var check := CheckBox.new()
+	check.text = title
+	check.button_pressed = bool(GameData.custom_settings[key])
+	check.toggled.connect(func(value: bool) -> void: GameData.custom_settings[key] = value)
+	parent.add_child(check)
+
+func _custom_number(parent: Node, title: String, key: String, low: float, high: float, step: float) -> void:
+	var row := HBoxContainer.new()
+	parent.add_child(row)
+	var label := Label.new()
+	label.text = title
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	var spin := SpinBox.new()
+	spin.min_value = low
+	spin.max_value = high
+	spin.step = step
+	spin.value = float(GameData.custom_settings[key])
+	spin.value_changed.connect(func(value: float) -> void: GameData.custom_settings[key] = value)
+	row.add_child(spin)
+
+func _start_custom() -> void:
+	var total := 0
+	for key in ["melee", "ranged", "charger_count", "sniper_count", "boss"]:
+		total += int(GameData.custom_settings[key])
+	if total == 0:
+		return
+	GameData.difficulty = GameData.Difficulty.HARD if _custom_hard else GameData.Difficulty.EASY
+	GameData.custom_mode = true
+	start_requested.emit(true)

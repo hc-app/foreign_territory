@@ -17,6 +17,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 [autoload]
 
 GameData="*res://scripts/autoload/game_data.gd"
+AudioManager="*res://scripts/autoload/audio_manager.gd"
 
 [display]
 

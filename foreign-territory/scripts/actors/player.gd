@@ -10,6 +10,10 @@ const BASE_SPEED = 230.0
 const BASE_ATTACK_INTERVAL = 0.5
 const BASE_CRIT_CHANCE = 0.05
 const BASE_CRIT_DAMAGE = 0.5
+const DAMAGE_FLASH_DURATION = 0.25
+const HIT_SHAKE_DURATION: float = 0.18
+const HIT_SHAKE_STRENGTH: float = 5.0
+const HIT_SCREEN_ALPHA: float = 0.18
 
 var attack_damage: float = BASE_DAMAGE
 var move_speed: float = BASE_SPEED
@@ -33,6 +37,13 @@ var _dash_direction: Vector2 = Vector2.RIGHT
 var _dash_time_left: float = 0.0
 var _dash_recharge_time: float = 0.0
 var _invulnerable_time: float = 0.0
+var _damage_flash_time: float = 0.0
+var _damage_flash_color: Color = Color(1.0, 0.18, 0.18)
+var _hit_overlay: ColorRect
+var _hit_tween: Tween
+var _shake_time: float = 0.0
+var _shake_camera: Camera2D
+var _camera_original_offset: Vector2 = Vector2.ZERO
 
 
 # sets up movement collision, combat, and the player's permanent bonuses
@@ -60,6 +71,7 @@ func _ready() -> void:
 	add_child(relic_controller)
 	basic_attack.attack_fired.connect(relic_controller.on_attack_fired)
 	_apply_meta_upgrades()
+	_setup_hit_effect()
 
 
 # moves the player and manages dash charges and immunity frames
@@ -67,6 +79,7 @@ func _physics_process(delta: float) -> void:
 	if not is_alive():
 		return
 	_invulnerable_time = maxf(0.0, _invulnerable_time - delta)
+	_damage_flash_time = maxf(0.0, _damage_flash_time - delta)
 	if dash_charges < max_dash_charges:
 		_dash_recharge_time -= delta
 		if _dash_recharge_time <= 0.0:
@@ -85,7 +98,7 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 
-# draws the player, equipped aura, and shield strength around the body
+# draws the player, equipped aura, shield strength, and damage flash around the body
 func _draw() -> void:
 	if relic_controller != null and relic_controller.relic_ids.has("aura"):
 		var radius := (88.0 + 10.0 * float(relic_controller.get_level("aura") - 1)) * area_radius
@@ -104,6 +117,10 @@ func _draw() -> void:
 	var color := Color(0.52, 0.98, 0.67)
 	if _invulnerable_time > 0.0:
 		color = Color(0.67, 0.85, 1.0)
+	if _damage_flash_time > 0.0:
+		var strength := clampf(_damage_flash_time / DAMAGE_FLASH_DURATION, 0.0, 1.0)
+		color = color.lerp(_damage_flash_color, strength)
+		draw_arc(Vector2.ZERO, 32.0, 0.0, TAU, 48, Color(_damage_flash_color, strength), 3.0)
 	draw_circle(Vector2.ZERO, 16.0, color)
 	draw_circle(Vector2(-6, -4), 3.0, Color(0.12, 0.18, 0.25))
 	draw_circle(Vector2(6, -4), 3.0, Color(0.12, 0.18, 0.25))
@@ -120,6 +137,7 @@ func _try_dash() -> void:
 	if was_full:
 		_dash_recharge_time = dash_cooldown
 	_dash_time_left = dash_duration
+	AudioManager.play_sfx("player_dash", -3.0)
 	_invulnerable_time = dash_duration + 0.08
 	relic_controller.on_dashed()
 	status_changed.emit()
@@ -127,11 +145,24 @@ func _try_dash() -> void:
 
 # reduces player health unless a dash or recent hit prevents damage
 func take_damage(amount: float) -> void:
-	if _invulnerable_time > 0.0:
+	if bool(GameData.setting("invincible", false)):
 		return
-	health_component.take_damage(amount)
+	if _invulnerable_time > 0.0 or not is_alive():
+		return
+	var previous_shield := health_component.total_shield()
+	var previous_health := health_component.health
+	health_component.take_damage(relic_controller.mitigate_damage(amount))
+	if health_component.health < previous_health:
+		_damage_flash_color = Color(1.0, 0.18, 0.18)
+		_damage_flash_time = DAMAGE_FLASH_DURATION
+		_play_hit_effect()
+	elif health_component.total_shield() < previous_shield:
+		_damage_flash_color = Color(0.2, 0.95, 1.0)
+		_damage_flash_time = DAMAGE_FLASH_DURATION
+	queue_redraw()
 	_invulnerable_time = 0.45
-	relic_controller.on_damaged()
+	if is_alive():
+		relic_controller.on_damaged(previous_shield)
 	status_changed.emit()
 
 
@@ -170,6 +201,8 @@ func apply_stat_upgrade(stat: String, value: float) -> void:
 
 # rolls critical damage and converts excess special crit chance into extra crit damage
 func roll_attack_hit(base_damage: float, bonus_crit_chance: float = 0.0) -> Dictionary:
+	if relic_controller != null:
+		base_damage *= relic_controller.get_damage_multiplier()
 	var chance := crit_chance + bonus_crit_chance
 	var excess := maxf(0.0, chance - 1.0)
 	var critical := randf() < minf(1.0, chance)
@@ -192,6 +225,8 @@ func get_dash_recharge_ratio() -> float:
 # applies meta-upgrade levels once at the beginning of a run
 func _apply_meta_upgrades() -> void:
 	for entry in GameCatalog.META_UPGRADES:
+		if entry["stat"] == "reward_option":
+			continue
 		var times := GameData.get_level(entry["id"])
 		for i in range(times):
 			apply_stat_upgrade(entry["stat"], float(entry["value"]))
@@ -210,3 +245,63 @@ func _on_health_changed() -> void:
 # tells the game to end the run when player health reaches zero
 func _on_died() -> void:
 	died.emit()
+
+
+func _setup_hit_effect() -> void:
+	var hit_layer := CanvasLayer.new()
+	hit_layer.layer = 5
+	add_child(hit_layer)
+
+	_hit_overlay = ColorRect.new()
+	_hit_overlay.color = Color(1.0, 0.0, 0.0, 0.0)
+	_hit_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hit_layer.add_child(_hit_overlay)
+	_hit_overlay.set_anchors_and_offsets_preset(
+		Control.PRESET_FULL_RECT
+	)
+
+
+func _play_hit_effect() -> void:
+	# Brief red screen flash.
+	if is_instance_valid(_hit_overlay):
+		if _hit_tween != null:
+			_hit_tween.kill()
+
+		_hit_overlay.color.a = HIT_SCREEN_ALPHA
+		_hit_tween = create_tween()
+		_hit_tween.tween_property(
+			_hit_overlay,
+			"color:a",
+			0.0,
+			DAMAGE_FLASH_DURATION
+		)
+
+	# Start camera shake.
+	var camera := get_viewport().get_camera_2d()
+	if camera != null:
+		if _shake_time <= 0.0 or _shake_camera != camera:
+			_camera_original_offset = camera.offset
+		_shake_camera = camera
+		_shake_time = HIT_SHAKE_DURATION
+
+
+func _update_hit_shake(delta: float) -> void:
+	if _shake_time <= 0.0:
+		return
+
+	_shake_time = maxf(0.0, _shake_time - delta)
+
+	if not is_instance_valid(_shake_camera):
+		return
+
+	if _shake_time > 0.0:
+		var strength := HIT_SHAKE_STRENGTH * (
+			_shake_time / HIT_SHAKE_DURATION
+		)
+
+		_shake_camera.offset = _camera_original_offset + Vector2(
+			randf_range(-strength, strength),
+			randf_range(-strength, strength)
+		)
+	else:
+		_shake_camera.offset = _camera_original_offset
