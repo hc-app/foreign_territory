@@ -2,6 +2,7 @@ extends Node
 class_name RunProgression
 
 signal experience_changed
+signal leveled_up
 signal reward_applied(message: String)
 
 const RELIC_LEVEL_UP_CHANCE = 0.4
@@ -35,9 +36,9 @@ func add_experience(amount: int) -> void:
 		experience -= experience_required()
 		level += 1
 		player.apply_stat_upgrade("damage", 1.0) # might change
-		var missing_health := player.health_component.max_health - player.health_component.health
-		player.health_component.heal(missing_health * 0.2) # might change
+		player.health_component.heal(player.health_component.max_health * 0.2) # changed to 20% of max health, might lower
 		reward_applied.emit("Level %d: +1 damage and restored 20%% missing health" % level) # might change
+		leveled_up.emit()
 	experience_changed.emit()
 
 

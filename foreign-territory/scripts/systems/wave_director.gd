@@ -103,7 +103,7 @@ func get_spawn_delay() -> float:
 
 
 # prepares one wave per room or a recurring wave in endless mode
-func _start_room() -> void:
+func _start_room(preserve_enemies: bool = false) -> void:
 	var wave_room := room_number
 	if endless_waves:
 		wave_room = ((wave_number - 1) % rooms_per_floor) + 1
@@ -115,19 +115,31 @@ func _start_room() -> void:
 	if wave_room == rooms_per_floor:
 		_enemies_to_spawn += 1
 	_spawn_timer = 0.4 * spawn_pacing_multiplier
-	_alive_enemies = 0
+	if not preserve_enemies:
+		_alive_enemies = 0
 	room_started.emit(floor_number, room_number)
 
 
 # starts another wave without unloading the testing arena
-func _start_endless_wave() -> void:
+func _start_endless_wave(preserve_enemies: bool = false) -> void:
 	wave_number += 1
 	floor_number = 1 + int(floor(float(wave_number - 1) / float(rooms_per_floor)))
 	room_number = 1
 	_running = true
 	_between_waves = false
 	room_is_cleared = false
-	_start_room()
+	_start_room(preserve_enemies)
+
+
+# starts the next testing wave without removing enemies or pending spawns
+func debug_advance_wave() -> void:
+	if not OS.is_debug_build() or not endless_waves or not _running or get_tree().paused:
+		return
+	while _enemies_to_spawn > 0:
+		_spawn_enemy()
+		_enemies_to_spawn -= 1
+	_start_endless_wave(true)
+	_spawn_timer = 0.0
 
 
 # spawns enemies from the current floor pool using room-provided positions
