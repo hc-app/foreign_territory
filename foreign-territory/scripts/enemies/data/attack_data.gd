@@ -42,7 +42,7 @@ enum Kind { LUNGE, SHOOT, CHARGE, SWOOP, ERUPT, SWEEP, SUMMON }
 @export var lead_target: bool = false
 
 @export_group("Area attacks")
-# ERUPT radius / SWEEP length
+# ERUPT radius divide SWEEP length
 @export_range(0.0, 10.0, 0.25) var radius_tiles: float = 1.0
 @export_range(0.0, 360.0, 5.0) var cone_deg: float = 90.0
 
