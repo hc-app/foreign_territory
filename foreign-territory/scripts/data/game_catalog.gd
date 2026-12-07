@@ -64,7 +64,7 @@ const UPGRADES = [
 
 const RELICS = [
 	{"id": "meteor", "archetype": "Engineering", "rank": 0, "name": "Orbital Meteor", "description": "Call down an area attack periodically"},
-	{"id": "extra_shot", "archetype": "Energy", "rank": 0, "name": "Twin Plasma", "description": "Fire at additional nearby enemies"},
+	{"id": "extra_shot", "archetype": "Energy", "rank": 0, "name": "Twin Plasma", "description": "Fire additional plasma shots at nearby enemies or side by side when aiming"},
 	{"id": "aura", "archetype": "Energy", "rank": 0, "name": "Plasma Field", "description": "Periodically damage nearby enemies"},
 	{"id": "dash_shield", "archetype": "Energy", "rank": 0, "name": "Reactive Barrier", "description": "Gain temporary shield when dashing"},
 	{"id": "extra_dash", "archetype": "Scrap", "rank": 0, "name": "Reserve Thruster", "description": "Increase the number of dash charges"},

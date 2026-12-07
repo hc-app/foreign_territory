@@ -20,6 +20,7 @@ signal run_won
 @export var armored_enemy_chance: float = 0.25
 @export var endless_waves: bool = false
 @export var endless_wave_delay: float = 3.0
+@export var maximum_alive_enemies: int = 8
 
 var floor_number: int = 1
 var room_number: int = 0
@@ -80,6 +81,8 @@ func _process(delta: float) -> void:
 		_spawn_timer -= delta
 		if _spawn_timer <= 0.0:
 			for _index in range(mini(get_spawn_batch_size(), _enemies_to_spawn)):
+				if _alive_enemies >= maximum_alive_enemies: 
+					break  
 				_spawn_enemy()
 				_enemies_to_spawn -= 1
 			_spawn_timer = get_spawn_delay()

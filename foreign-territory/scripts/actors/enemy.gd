@@ -448,10 +448,15 @@ func _draw_type_label(radius: float) -> void:
 	elif tier == "boss":
 		label_text = "Boss: " + label_text
 	var font := ThemeDB.fallback_font
-	var font_size := 12
+	var font_size := 8
 	var text_width := font.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x
-	var baseline := -radius - 30.0
-	var label_rect := Rect2(-text_width * 0.5 - 4.0, baseline - font.get_ascent(font_size) - 2.0, text_width + 8.0, font.get_height(font_size) + 4.0)
+	var label_bottom := -radius - 4.0
+	if armor_component != null and armor_component.armor > 0.0:
+		label_bottom = -radius - 25.0
+	elif health_component != null and health_component.health < health_component.max_health:
+		label_bottom = -radius - 16.0
+	var baseline := label_bottom - font.get_descent(font_size) - 1.0
+	var label_rect := Rect2(-text_width * 0.5 - 3.0, baseline - font.get_ascent(font_size) - 1.0, text_width + 6.0, font.get_height(font_size) + 2.0)
 	draw_rect(label_rect, Color(0.08, 0.08, 0.1, 0.85))
 	draw_string(font, Vector2(-text_width * 0.5, baseline), label_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, Color.WHITE)
 

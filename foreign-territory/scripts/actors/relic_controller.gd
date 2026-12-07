@@ -160,19 +160,26 @@ func _extra_dash_bonus() -> int:
 	return 1 + int(floor(float(get_level("extra_dash") - 1) / 2.0)) + (1 if get_rarity("extra_dash") == "legendary" else 0)
 
 
-# fires extra shots at the next closest enemy instead of angling off-target
+# returns the number of additional plasma shots granted by twin plasma
+func get_additional_shots() -> int:
+	if not relic_ids.has("extra_shot"):
+		return 0
+	return mini(5, get_level("extra_shot") + int(floor(GameCatalog.rarity_scale(get_rarity("extra_shot")) - 1.0)))
+
+
+# triggers scrap volleys and additional auto-targeted plasma shots
 func on_attack_fired(_target_position: Vector2) -> void:
 	_basic_attacks += 1
 	if relic_ids.has("adaptive_arsenal") and _basic_attacks % 4 == 0:
 		var aim := (_target_position - player.global_position).normalized()
 		for index in range(2 + get_level("adaptive_arsenal")):
 			_spawn_round(player.global_position, aim.rotated((float(index) - 1.0) * 0.18), player.attack_damage * 0.5 * get_power("adaptive_arsenal"))
-	if not relic_ids.has("extra_shot"):
+	var additional := get_additional_shots()
+	if player.basic_attack.aimed_mode or additional == 0:
 		return
 	var targets := player.basic_attack.get_nearest_enemies()
 	if targets.is_empty():
 		return
-	var additional := mini(5, get_level("extra_shot") + int(floor(GameCatalog.rarity_scale(get_rarity("extra_shot")) - 1.0)))
 	for index in range(additional):
 		var target := targets[mini(index + 1, targets.size() - 1)]
 		player.basic_attack.fire_at(target.global_position)
@@ -750,7 +757,7 @@ func describe_effect(id: String, level: int, rarity: String) -> String:
 		"metabolism":
 			return "Every %.2fs, heal %.2f HP and pulse for %.0f%% base damage in 110 px." % [period, 0.5 * power, 70.0 * power]
 		"extra_shot":
-			return "Fire %d additional plasma shots at nearby enemies." % mini(5, level + extra)
+			return "Fire %d additional plasma shots at nearby enemies or side by side when aiming." % mini(5, level + extra)
 		"aura":
 			return "Every 0.6s, damage enemies for %.0f%% base damage in %.0f px." % [45.0 * power, 88.0 + 10.0 * float(level - 1)]
 		"dash_shield":

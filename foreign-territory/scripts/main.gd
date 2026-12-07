@@ -38,7 +38,6 @@ func _ready() -> void:
 	_setup_input()
 	_show_menu()
 
-
 # defines movement and dashing without editing the team's input settings
 func _setup_input() -> void:
 	var controls := {
@@ -47,6 +46,7 @@ func _setup_input() -> void:
 		"move_up": [KEY_W, KEY_UP],
 		"move_down": [KEY_S, KEY_DOWN],
 		"dash": [KEY_SPACE],
+		"toggle_aim": [KEY_T],
 		"interact": [KEY_E],
 		"pause": [KEY_ESCAPE],
 	}
@@ -191,7 +191,7 @@ func _load_room(room_index: int, exit_position: Vector2 = Vector2.ZERO, exit_dir
 				forward = Vector2.UP
 			"down":
 				forward = Vector2.DOWN
-		next_world.global_position = exit_position + forward * 48.0 - entry_position
+				entry_position = exit_position + forward * 48.0  
 	if player == null:
 		player = PlayerController.new()
 		player.name = "Player"
@@ -203,7 +203,8 @@ func _load_room(room_index: int, exit_position: Vector2 = Vector2.ZERO, exit_dir
 				player.position = placement
 	else:
 		player.reparent(next_world, true)
-		player.position = entry_position
+		var spawn := next_world.get_node_or_null("PlayerSpawn") as Node2D  # NEW: use the room's PlayerSpawn marker
+		player.position = spawn.position if spawn != null else entry_position  # CHANGED
 	if next_world.has_method("get_room_bounds"):
 		var bounds = next_world.call("get_room_bounds")
 		if bounds is Rect2:
