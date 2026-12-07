@@ -39,7 +39,7 @@ func _ready() -> void:
 	_show_menu()
 
 
-# defines movement and dashing without editing the team's input settings
+# defines gameplay controls without editing the team's input settings
 func _setup_input() -> void:
 	var controls := {
 		"move_left": [KEY_A, KEY_LEFT],
@@ -47,6 +47,7 @@ func _setup_input() -> void:
 		"move_up": [KEY_W, KEY_UP],
 		"move_down": [KEY_S, KEY_DOWN],
 		"dash": [KEY_SPACE],
+		"toggle_aim": [KEY_T],
 		"interact": [KEY_E],
 		"pause": [KEY_ESCAPE],
 	}

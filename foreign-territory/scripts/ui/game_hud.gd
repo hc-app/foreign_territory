@@ -96,7 +96,7 @@ func _ready() -> void:
 	left.add_child(_message)
 
 	var help := Label.new()
-	help.text = "WASD / Arrows: move  •  Space: dash  •  E: door  •  Esc: pause"
+	help.text = "WASD / Arrows: move  •  Space: dash  •  T: toggle aim  •  E: door  •  Esc: pause"
 	help.add_theme_font_size_override("font_size", 27)
 	canvas.add_child(help)
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)  
@@ -124,8 +124,9 @@ func _process(delta: float) -> void:
 		_status.text = "Shield %.1f  Damage %.1f" % [
 			health.total_shield(), player.attack_damage
 		]
-		_combat_stats.text = "Crit %.1f%% (+%.0f%% damage)  Luck %.1f" % [
-			player.crit_chance * 100.0, player.crit_damage * 100.0, player.luck
+		_combat_stats.text = "Crit %.1f%% (+%.0f%% damage)  Luck %.1f  Aim: %s" % [
+			player.crit_chance * 100.0, player.crit_damage * 100.0, player.luck,
+			"Cursor" if player.basic_attack.aimed_mode else "Auto"
 		]
 		var part_count := 0
 		var part_goal := 5
@@ -188,7 +189,7 @@ func setup(target: PlayerController, run_progression: RunProgression, wave_direc
 	director = wave_director
 	run_controller = wave_director.get_parent() as Node2D
 	if _help != null and wave_director.endless_waves:
-		_help.text = "WASD / Arrows: move  •  Space: dash  •  Esc: pause  •  Survive waves"
+		_help.text = "WASD / Arrows: move  •  Space: dash  •  T: toggle aim  •  Esc: pause  •  Survive waves"
 
 
 # displays a short message for leveling, drops, and wave changes
