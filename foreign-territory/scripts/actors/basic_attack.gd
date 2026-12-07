@@ -4,6 +4,8 @@ class_name BasicAttack
 signal attack_fired(target_position: Vector2)
 
 const SHOT_SPACING = 14.0
+const SHOT_TEXTURE = preload("res://assets/projectiles/Laser_Bolt_White_16_Right.png")
+const HIT_TEXTURE = preload("res://assets/projectiles/Energy_Hit_White_16_Right.png")
 
 var player: PlayerController
 var aimed_mode: bool = false
@@ -80,6 +82,12 @@ func fire_at(target_position: Vector2, offset: float = 0.0) -> void:
 	var hit := player.roll_attack_hit(player.attack_damage)
 	projectile.damage = float(hit["damage"])
 	projectile.critical_hit = bool(hit["critical"])
+	projectile.sprite_texture = SHOT_TEXTURE
+	projectile.sprite_frame_count = 2
+	projectile.sprite_fps = 20.0
+	projectile.impact_texture = HIT_TEXTURE
+	projectile.impact_frame_count = 5
+	projectile.impact_fps = 22.0
 	player.get_parent().add_child(projectile)
 	projectile.global_position = player.global_position + aim * 22.0 + aim.orthogonal() * offset
 	AudioManager.play_sfx("player_shoot", -8.0, true)

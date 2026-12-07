@@ -8,7 +8,6 @@
 offset_left = 345.0
 offset_top = -319.0
 offset_right = 1048.0
-offset_bottom = 253.0
 
 [node name="ExitGuide" parent="." index="15" unique_id=1496947156]
 offset_left = 1034.0

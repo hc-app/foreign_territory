@@ -88,6 +88,7 @@ func _on_body_entered(body: Node2D) -> void:
 		if enemy == null or not enemy.is_alive():
 			return
 		enemy.take_damage(damage, critical_hit, attacker, direct_procs and not secondary, energy, true)
+		_spawn_impact(enemy)
 		if is_instance_valid(attacker) and attacker.relic_controller != null and not secondary:
 			attacker.relic_controller.on_projectile_hit(self, enemy)
 	if _hit_targets.size() >= max_hits:
