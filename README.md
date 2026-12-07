@@ -1,4 +1,4 @@
-# Foreign Territory
+# Foreign Territory 
 
 **A 2D top-down sci-fi survival roguelite** · Godot · GDScript  
 **Development status:** Gameplay prototype / work in progress
@@ -11,7 +11,7 @@ With limited equipment and no easy way home, the player must survive by salvagin
 
 ## Gameplay Loop
 
-1. Enter a room and survive its enemy wave using automatic attacks, movement, and dashing.
+1. Enter a room and survive its enemy wave using automatic or cursor-aimed attacks, movement, and dashing.
 2. Defeat enemies to gain experience and collect upgrade or augmentation drops.
 3. Improve stats, acquire new abilities, and develop synergies between augmentations.
 4. Clear the room to unlock its exits and progress to the next encounter.
@@ -33,7 +33,7 @@ The room transition framework is implemented, including door locking, doorway-ba
 
 ### Player & Combat
 
-- WASD or arrow-key movement, dashing with temporary invulnerability, and automatic plasma attacks targeting the nearest enemy.
+- WASD or arrow-key movement, dashing with temporary invulnerability, and plasma attacks that can toggle between targeting the nearest enemy and aiming toward the cursor. Both modes fire automatically.
 - Health, regenerating shields, armor, attack speed, critical chance, critical damage, luck, and other upgradeable combat stats.
 - Enemy melee and ranged attacks, elite and armored enemies, boss encounters, and depth-based difficulty scaling.
 - Basic damage feedback, including floating enemy damage numbers, critical hit indicators, enemy name labels, and red or cyan player flashes for health or shield damage.
@@ -91,7 +91,9 @@ All 14 regular enemy types and five boss types currently reuse the existing mele
 | `Space` | Dash |
 | `E` | Interact with an unlocked doorway |
 | `Esc` | Pause / resume and access augmentation inventory |
-| Mouse | Select rewards and navigate menus |
+| `T` | Toggle between automatic targeting and cursor aiming |
+| Mouse | Aim plasma shots in cursor mode, select rewards, and navigate menus |
+| `1`–`9` (number row or numpad) | Select the corresponding displayed upgrade or augmentation |
 | `'` (apostrophe) | Open an augmentation selection (debug only) |
 | `;` (semicolon) | Instantly level up once (debug only) |
 
