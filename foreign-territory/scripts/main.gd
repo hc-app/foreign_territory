@@ -22,7 +22,6 @@ var director: WaveDirector
 var hud: GameHUD
 var ship_parts: int = 0
 var _kills_without_reward: int = 0
-var _room_augmentation_dropped: bool = false
 var _reward_queue: Array[String] = []
 var _reward_active: bool = false
 var _active_reward_kind: String = ""
@@ -39,7 +38,7 @@ func _ready() -> void:
 	_show_menu()
 
 
-# defines gameplay controls without editing the team's input settings
+# defines movement and dashing without editing the team's input settings
 func _setup_input() -> void:
 	var controls := {
 		"move_left": [KEY_A, KEY_LEFT],
@@ -47,7 +46,6 @@ func _setup_input() -> void:
 		"move_up": [KEY_W, KEY_UP],
 		"move_down": [KEY_S, KEY_DOWN],
 		"dash": [KEY_SPACE],
-		"toggle_aim": [KEY_T],
 		"interact": [KEY_E],
 		"pause": [KEY_ESCAPE],
 	}
@@ -61,30 +59,8 @@ func _setup_input() -> void:
 				InputMap.action_add_event(action, event)
 
 
-# grants testing rewards and advances waves through debug-only keyboard shortcuts
-func _unhandled_key_input(event: InputEvent) -> void:
-	if not OS.is_debug_build() or progression == null or player == null or hud == null:
-		return
-	if _run_ended or _reward_active or _transitioning or get_tree().paused:
-		return
-	if not event is InputEventKey or not event.pressed or event.echo:
-		return
-	match event.physical_keycode:
-		KEY_APOSTROPHE:
-			_on_pickup_collected("relic")
-		KEY_SEMICOLON:
-			progression.add_experience(progression.experience_required() - progression.experience)
-		KEY_L:
-			if director != null:
-				director.debug_advance_wave()
-		_:
-			return
-	get_viewport().set_input_as_handled()
-
-
 # displays the title screen with the persistent upgrade shop
 func _show_menu() -> void:
-	GameData.custom_mode = false
 	get_tree().paused = false
 	_clear_run()
 	menu_layer = CanvasLayer.new()
@@ -106,7 +82,6 @@ func _start_run(endless_mode: bool = false) -> void:
 	_transitioning = false
 	ship_parts = 0
 	_kills_without_reward = 0
-	_room_augmentation_dropped = false
 	_reward_active = false
 	_reward_queue.clear()
 
@@ -124,12 +99,10 @@ func _start_run(endless_mode: bool = false) -> void:
 	add_child(hud)
 	hud.setup(player, progression, director)
 	hud.reward_chosen.connect(_on_reward_chosen)
-	hud.reroll_requested.connect(_on_reroll_requested)
 	hud.pause_requested.connect(_on_pause_requested)
 	hud.restart_requested.connect(_restart_run)
 	hud.menu_requested.connect(_show_menu)
 	progression.reward_applied.connect(hud.show_message)
-	progression.leveled_up.connect(_on_pickup_collected.bind("upgrade"))
 	director.room_started.connect(_on_room_started)
 	director.room_cleared.connect(_on_room_cleared)
 	director.room_change_requested.connect(_on_room_change_requested)
@@ -192,7 +165,7 @@ func _load_room(room_index: int, exit_position: Vector2 = Vector2.ZERO, exit_dir
 				forward = Vector2.UP
 			"down":
 				forward = Vector2.DOWN
-				entry_position = exit_position + forward * 48.0  
+		next_world.global_position = exit_position + forward * 48.0 - entry_position
 	if player == null:
 		player = PlayerController.new()
 		player.name = "Player"
@@ -204,8 +177,7 @@ func _load_room(room_index: int, exit_position: Vector2 = Vector2.ZERO, exit_dir
 				player.position = placement
 	else:
 		player.reparent(next_world, true)
-		var spawn := next_world.get_node_or_null("PlayerSpawn") as Node2D  # NEW: use the room's PlayerSpawn marker
-		player.position = spawn.position if spawn != null else entry_position  # CHANGED
+		player.position = entry_position
 	if next_world.has_method("get_room_bounds"):
 		var bounds = next_world.call("get_room_bounds")
 		if bounds is Rect2:
@@ -225,8 +197,6 @@ func _load_room(room_index: int, exit_position: Vector2 = Vector2.ZERO, exit_dir
 
 # grants experience, rolls reward drops, and awards elite/boss currency
 func _on_enemy_defeated(enemy: EnemyActor, experience: int, rank: String) -> void:
-	if GameData.custom_mode:
-		return
 	if _run_ended:
 		return
 	progression.add_experience(experience)
@@ -238,8 +208,6 @@ func _on_enemy_defeated(enemy: EnemyActor, experience: int, rank: String) -> voi
 			call_deferred("_spawn_pickup", "ship_part", enemy.global_position)
 
 	var drop_kind := _roll_enemy_drop(rank)
-	if drop_kind == "relic":
-		_room_augmentation_dropped = true
 	if not drop_kind.is_empty():
 		call_deferred("_spawn_pickup", drop_kind, enemy.global_position + Vector2(32.0, 0.0))
 
@@ -318,7 +286,6 @@ func _on_reward_chosen(entry: Dictionary) -> void:
 
 # announces the current room or endless wave when enemies begin spawning
 func _on_room_started(floor_number: int, room_number: int) -> void:
-	_room_augmentation_dropped = false
 	if _endless_mode:
 		hud.show_message("Endless wave %d — depth %d" % [director.wave_number, floor_number])
 	elif room_number == 0:
@@ -330,13 +297,7 @@ func _on_room_started(floor_number: int, room_number: int) -> void:
 
 # collects leftover rewards and applies room-clear relic effects
 func _on_room_cleared() -> void:
-	if GameData.custom_mode:
-		hud.show_message("Test wave cleared — next wave approaching")
-		return
 	player.relic_controller.on_room_cleared()
-	if not _room_augmentation_dropped:
-		_reward_queue.append("relic")
-		_room_augmentation_dropped = true
 	for node in world.get_children():
 		var pickup := node as RewardPickup
 		if pickup != null and pickup.pickup_kind != "ship_part" and not pickup.is_queued_for_deletion():
@@ -418,10 +379,3 @@ func _clear_run() -> void:
 	player = null
 	director = null
 	progression = null
-
-
-# replaces the active reward options without unpausing the run
-func _on_reroll_requested() -> void:
-	if not _reward_active or _run_ended or not progression.spend_reroll():
-		return
-	hud.show_reward(_active_reward_kind, progression.get_reward_options(_active_reward_kind))

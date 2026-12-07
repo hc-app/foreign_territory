@@ -2,28 +2,6 @@ extends Node
 
 signal changed
 
-enum Difficulty { EASY, HARD }
-var difficulty: Difficulty = Difficulty.EASY
-
-func is_hard_mode() -> bool:
-	return difficulty == Difficulty.HARD
-
-
-var custom_mode: bool = false
-var custom_settings: Dictionary = {}
-
-func custom_defaults(hard: bool) -> Dictionary:
-	return {"attacks": false, "invincible": true, "predict": hard, "stop": hard,
-		"charger": true, "sniper": true, "tracking": true,
-		"charge_speed": 675.0 if hard else 450.0,
-		"prepare": 0.4 if hard else 0.8,
-		"bullet_speed": 900.0 if hard else 600.0,
-		"aim": 0.6 if hard else 1.2,
-		"melee": 5, "ranged": 3, "charger_count": 1, "sniper_count": 1, "boss": 0, "floor": 1}
-
-func setting(key: String, fallback: Variant) -> Variant:
-	return custom_settings.get(key, fallback) if custom_mode else fallback
-
 const SAVE_PATH = "user://foreign_territory_save.json"
 
 var currency: int = 0
@@ -63,8 +41,6 @@ func save_data() -> void:
 
 # adds currency earned from elite or boss enemies
 func earn_currency(amount: int) -> void:
-	if custom_mode:
-		return
 	currency += maxi(0, amount)
 	save_data()
 	changed.emit()

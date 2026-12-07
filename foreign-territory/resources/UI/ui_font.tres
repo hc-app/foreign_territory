@@ -1,7 +1,0 @@
-[gd_resource type="FontVariation" format=3 uid="uid://b87r4gkdhg3sq"]
-
-[ext_resource type="FontFile" uid="uid://dc2nyuuiri3kc" path="res://assets/UI/font/NormalFont.ttf" id="1_rj672"]
-
-[resource]
-base_font = ExtResource("1_rj672")
-spacing_space = 6

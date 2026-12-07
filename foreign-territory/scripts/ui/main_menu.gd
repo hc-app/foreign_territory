@@ -3,24 +3,15 @@ class_name MainMenu
 
 signal start_requested(endless_mode: bool)
 
-const MENU_ZOOM := 1.3
-
-var _custom_open: bool = false
-var _custom_hard: bool = false
 var _shop_open: bool = false
 
 
 # creates the title screen and keeps purchased upgrades up to date
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_TOP_LEFT)
-	scale = Vector2(MENU_ZOOM, MENU_ZOOM)
-	_fit_to_screen()  
-	get_viewport().size_changed.connect(_fit_to_screen)  
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	GameData.changed.connect(_render)
 	_render()
 
-func _fit_to_screen() -> void:
-	size = get_viewport_rect().size / MENU_ZOOM
 
 # rebuilds the main menu or meta-upgrade shop after a purchase
 func _render() -> void:
@@ -28,7 +19,7 @@ func _render() -> void:
 		remove_child(child)
 		child.queue_free()
 	var background := ColorRect.new()
-	background.color = Color("#6da98d")
+	background.color = Color(0.055, 0.085, 0.11)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
@@ -37,7 +28,7 @@ func _render() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(940, 380)
+	panel.custom_minimum_size = Vector2(560, 260)
 	center.add_child(panel)
 	var margin := MarginContainer.new()
 	for edge in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
@@ -47,42 +38,17 @@ func _render() -> void:
 	layout.add_theme_constant_override("separation", 12)
 	margin.add_child(layout)
 
-	_add_label(layout, "FOREIGN TERRITORY", 54)
-	_add_label(layout, "META CURRENCY: %d" % GameData.currency, 36)
-	if _custom_open:
-		_build_custom(layout)
-	elif _shop_open:
-		var scroll := ScrollContainer.new()
-		scroll.custom_minimum_size = Vector2(620, 520)
-		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		layout.add_child(scroll)
-		var shop := VBoxContainer.new()
-		shop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		shop.add_theme_constant_override("separation", 8)
-		scroll.add_child(shop)
-		_build_shop(shop)
+	_add_label(layout, "FOREIGN TERRITORY", 30)
+	_add_label(layout, "Meta currency: %d" % GameData.currency, 20)
+	if _shop_open:
+		_build_shop(layout)
 	else:
-		_add_label(layout, "ALIEN SURVIVAL | TOP-DOWN ROGUELITE", 36)
-		_add_button(layout, "EASY MODE", func() -> void:
-			GameData.custom_mode = false
-			GameData.difficulty = GameData.Difficulty.EASY
-			start_requested.emit(false))
-		_add_button(layout, "HARD MODE", func() -> void:
-			GameData.custom_mode = false
-			GameData.difficulty = GameData.Difficulty.HARD
-			start_requested.emit(false))
-		_add_button(layout, "ENDLESS WAVES (TESTING)", func() -> void:
-			GameData.custom_mode = false
-			GameData.difficulty = GameData.Difficulty.EASY
-			start_requested.emit(true))
-		_add_button(layout, "ENDLESS WAVES (HARD TESTING)", func() -> void:
-			GameData.custom_mode = false
-			GameData.difficulty = GameData.Difficulty.HARD
-			start_requested.emit(true))
-		_add_button(layout, "CUSTOM TESTING MODE", _open_custom)
-		_add_button(layout, "PERMANENT UPGRADES", _open_shop)
-		_add_button(layout, "QUIT", func() -> void: get_tree().quit())
-		_add_label(layout, "WASD / ARROW KEYS : MOVE   |   SPACE : DASH", 32)
+		_add_label(layout, "Alien survival | Top-down roguelite", 17)
+		_add_button(layout, "Start Campaign", func() -> void: start_requested.emit(false))
+		_add_button(layout, "Endless Waves (Testing)", func() -> void: start_requested.emit(true))
+		_add_button(layout, "Permanent Upgrades", _open_shop)
+		_add_button(layout, "Quit", func() -> void: get_tree().quit())
+		_add_label(layout, "WASD / arrow keys: move   |   Space: dash", 15)
 
 
 # displays purchase choices using the shared upgrade catalog
@@ -92,7 +58,7 @@ func _build_shop(layout: VBoxContainer) -> void:
 		var current_level := GameData.get_level(entry["id"])
 		var max_level: int = entry["max_level"]
 		var label_text := "%s  (%d/%d)  —  %s" % [entry["name"], current_level, max_level, entry["description"]]
-		_add_label(layout, label_text, 27)
+		_add_label(layout, label_text, 16)
 		var button_text := "MAXED" if current_level >= max_level else "Buy for %d currency" % GameData.get_cost(entry)
 		var button := _add_button(layout, button_text, _buy_upgrade.bind(entry["id"]))
 		button.disabled = current_level >= max_level or GameData.currency < GameData.get_cost(entry)
@@ -147,79 +113,3 @@ func _add_button(parent: Node, value: String, callback: Callable) -> Button:
 	button.pressed.connect(callback)
 	parent.add_child(button)
 	return button
-
-
-func _open_custom() -> void:
-	_custom_open = true
-	GameData.custom_settings = GameData.custom_defaults(_custom_hard)
-	_render()
-
-func _build_custom(layout: VBoxContainer) -> void:
-	_add_label(layout, "CUSTOM TESTING MODE", 22)
-	var presets := HBoxContainer.new()
-	layout.add_child(presets)
-	_add_button(presets, "Easy preset", _custom_preset.bind(false))
-	_add_button(presets, "Hard preset", _custom_preset.bind(true))
-	_add_label(layout, "Base: " + ("Hard" if _custom_hard else "Easy"), 16)
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(520, 350)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	layout.add_child(scroll)
-	var options := VBoxContainer.new()
-	options.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(options)
-	_custom_toggle(options, "Player attacks", "attacks")
-	_custom_toggle(options, "Player invincibility", "invincible")
-	_custom_toggle(options, "Predictive shooting", "predict")
-	_custom_toggle(options, "Ranged stop-and-shoot (>10 melee)", "stop")
-	_custom_toggle(options, "Charger special attack", "charger")
-	_custom_number(options, "Charge speed", "charge_speed", 50, 2000, 25)
-	_custom_number(options, "Charge preparation (s)", "prepare", 0.1, 5, 0.1)
-	_custom_toggle(options, "Sniper special attack", "sniper")
-	_custom_toggle(options, "Sniper tracks player while aiming", "tracking")
-	_custom_number(options, "Sniper bullet speed", "bullet_speed", 50, 2500, 25)
-	_custom_number(options, "Sniper aim time (s)", "aim", 0.1, 5, 0.1)
-	for key in ["melee", "ranged", "charger_count", "sniper_count", "boss"]:
-		_custom_number(options, str(key).capitalize() + " count", key, 0, 50, 1)
-	_custom_number(options, "Starting floor", "floor", 1, 10, 1)
-	_add_button(layout, "Start Test", _start_custom)
-	_add_button(layout, "Back", func() -> void:
-		_custom_open = false
-		_render())
-
-func _custom_preset(hard: bool) -> void:
-	_custom_hard = hard
-	GameData.custom_settings = GameData.custom_defaults(hard)
-	_render()
-
-func _custom_toggle(parent: Node, title: String, key: String) -> void:
-	var check := CheckBox.new()
-	check.text = title
-	check.button_pressed = bool(GameData.custom_settings[key])
-	check.toggled.connect(func(value: bool) -> void: GameData.custom_settings[key] = value)
-	parent.add_child(check)
-
-func _custom_number(parent: Node, title: String, key: String, low: float, high: float, step: float) -> void:
-	var row := HBoxContainer.new()
-	parent.add_child(row)
-	var label := Label.new()
-	label.text = title
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(label)
-	var spin := SpinBox.new()
-	spin.min_value = low
-	spin.max_value = high
-	spin.step = step
-	spin.value = float(GameData.custom_settings[key])
-	spin.value_changed.connect(func(value: float) -> void: GameData.custom_settings[key] = value)
-	row.add_child(spin)
-
-func _start_custom() -> void:
-	var total := 0
-	for key in ["melee", "ranged", "charger_count", "sniper_count", "boss"]:
-		total += int(GameData.custom_settings[key])
-	if total == 0:
-		return
-	GameData.difficulty = GameData.Difficulty.HARD if _custom_hard else GameData.Difficulty.EASY
-	GameData.custom_mode = true
-	start_requested.emit(true)

@@ -18,9 +18,6 @@ var _exits: Array[RoomExit] = []
 
 # initializes room exits and the camera used by the persistent player
 func _ready() -> void:
-	var guide := get_node_or_null("BoundsGuide") as Control
-	if guide != null:
-		room_bounds = Rect2(guide.position, guide.size)
 	_setup_exits()
 	if camera != null and player != null:
 		set_active_player(player)
@@ -46,9 +43,6 @@ func set_active_player(target: PlayerController) -> void:
 
 # returns a local position where the player should enter the room
 func get_player_spawn_position() -> Vector2:
-	var marker := get_node_or_null("PlayerSpawn") as Node2D  
-	if marker != null:
-		return marker.position  
 	return player_spawn
 
 
@@ -84,29 +78,25 @@ func get_enemy_spawn_position(player_position: Vector2) -> Vector2:
 	var margin := Vector2(28.0, 28.0)
 	var lower := room_bounds.position + margin
 	var upper := room_bounds.end - margin
-	var best_point := local_player
+	var best_point := lower
 	var best_distance := -1.0
-	for _attempt in range(60):
+	for _attempt in range(36):
 		var edge_point := _random_edge_spawn(lower, upper)
 		var point := edge_point
 		if randf() > edge_spawn_chance:
 			point = local_player.lerp(edge_point, 0.5)
-		if _is_blocked(point):
-			continue
 		var distance := point.distance_to(local_player)
 		if distance >= minimum_enemy_spawn_distance:
 			return to_global(point)
 		if distance > best_distance:
 			best_distance = distance
 			best_point = point
+	for corner in [lower, Vector2(upper.x, lower.y), upper, Vector2(lower.x, upper.y)]:
+		if corner.distance_to(local_player) > best_distance:
+			best_distance = corner.distance_to(local_player)
+			best_point = corner
 	return to_global(best_point)
 
-# returns true if this point is inside a wall or building
-func _is_blocked(local_point: Vector2) -> bool:
-	var query := PhysicsPointQueryParameters2D.new()
-	query.position = to_global(local_point)
-	query.collision_mask = 4
-	return not get_world_2d().direct_space_state.intersect_point(query, 1).is_empty()
 
 # selects a random point along one of the room's four inner edges
 func _random_edge_spawn(lower: Vector2, upper: Vector2) -> Vector2:
@@ -126,14 +116,6 @@ func _setup_exits() -> void:
 		var door := get_node_or_null(path) as RoomExit
 		if door != null:
 			_register_exit(door)
-	for child in get_children():
-		if child is ReferenceRect and child.name.begins_with("ExitGuide"):
-			var door := RoomExit.new()
-			door.position = child.get_rect().get_center()
-			door.direction = _closest_side(door.position)
-			door.exit_width = maxf(child.size.x, child.size.y)
-			add_child(door)
-			_register_exit(door)
 	if _exits.is_empty():
 		var door := RoomExit.new()
 		door.name = "DefaultExit"
@@ -141,19 +123,6 @@ func _setup_exits() -> void:
 		add_child(door)
 		_register_exit(door)
 
-# picks which wall of the room a point is closest to, for an exit's direction
-func _closest_side(point: Vector2) -> String:
-	var distances := {
-		"left": absf(point.x - room_bounds.position.x),
-		"right": absf(point.x - room_bounds.end.x),
-		"up": absf(point.y - room_bounds.position.y),
-		"down": absf(point.y - room_bounds.end.y),
-	}
-	var best := "right"
-	for side in distances:
-		if distances[side] < distances[best]:
-			best = side
-	return best
 
 # connects a doorway's interaction signal to the room controller
 func _register_exit(door: RoomExit) -> void:
