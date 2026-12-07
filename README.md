@@ -1,4 +1,4 @@
-# Foreign Territory
+# Foreign Territory 
 
 **A 2D top-down sci-fi survival roguelite** · Godot · GDScript  
 **Development status:** Gameplay prototype / work in progress
