@@ -93,6 +93,7 @@ All 14 regular enemy types and five boss types currently reuse the existing mele
 | `Esc` | Pause / resume and access augmentation inventory |
 | `T` | Toggle between automatic targeting and cursor aiming |
 | Mouse | Aim plasma shots in cursor mode, select rewards, and navigate menus |
+| `1`–`9` (number row or numpad) | Select the corresponding displayed upgrade or augmentation |
 | `'` (apostrophe) | Open an augmentation selection (debug only) |
 | `;` (semicolon) | Instantly level up once (debug only) |
 
