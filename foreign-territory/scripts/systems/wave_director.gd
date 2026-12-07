@@ -20,6 +20,7 @@ signal run_won
 @export var armored_enemy_chance: float = 0.25
 @export var endless_waves: bool = false
 @export var endless_wave_delay: float = 3.0
+@export var maximum_alive_enemies: int = 8
 
 var floor_number: int = 1
 var room_number: int = 0
@@ -27,6 +28,7 @@ var wave_number: int = 0
 var room_is_cleared: bool = false
 var player: PlayerController
 var world: Node2D
+var _custom_queue: Array[String] = []
 var _enemies_to_spawn: int = 0
 var _alive_enemies: int = 0
 var _spawn_timer: float = 0.0
@@ -79,6 +81,8 @@ func _process(delta: float) -> void:
 		_spawn_timer -= delta
 		if _spawn_timer <= 0.0:
 			for _index in range(mini(get_spawn_batch_size(), _enemies_to_spawn)):
+				if _alive_enemies >= maximum_alive_enemies: 
+					break  
 				_spawn_enemy()
 				_enemies_to_spawn -= 1
 			_spawn_timer = get_spawn_delay()
@@ -103,7 +107,7 @@ func get_spawn_delay() -> float:
 
 
 # prepares one wave per room or a recurring wave in endless mode
-func _start_room() -> void:
+func _start_room(preserve_enemies: bool = false) -> void:
 	var wave_room := room_number
 	if endless_waves:
 		wave_room = ((wave_number - 1) % rooms_per_floor) + 1
@@ -114,23 +118,44 @@ func _start_room() -> void:
 	_enemies_to_spawn = mini(maximum_enemies_per_room, count)
 	if wave_room == rooms_per_floor:
 		_enemies_to_spawn += 1
+	if GameData.custom_mode:
+		_custom_queue.clear()
+		for key in ["melee", "ranged", "charger_count", "sniper_count", "boss"]:
+			for i in range(int(GameData.custom_settings[key])):
+				_custom_queue.append(str(key).trim_suffix("_count"))
+		_custom_queue.shuffle()
+		_enemies_to_spawn = _custom_queue.size()
 	_spawn_timer = 0.4 * spawn_pacing_multiplier
-	_alive_enemies = 0
+	if not preserve_enemies:
+		_alive_enemies = 0
 	room_started.emit(floor_number, room_number)
 
 
 # starts another wave without unloading the testing arena
-func _start_endless_wave() -> void:
+func _start_endless_wave(preserve_enemies: bool = false) -> void:
 	wave_number += 1
 	floor_number = 1 + int(floor(float(wave_number - 1) / float(rooms_per_floor)))
+	if GameData.custom_mode:
+		floor_number = int(GameData.custom_settings["floor"])
 	room_number = 1
 	_running = true
 	_between_waves = false
 	room_is_cleared = false
-	_start_room()
+	_start_room(preserve_enemies)
 
 
-# spawns enemies using room-provided positions instead of a fixed map
+# starts the next testing wave without removing enemies or pending spawns
+func debug_advance_wave() -> void:
+	if not OS.is_debug_build() or not endless_waves or not _running or get_tree().paused:
+		return
+	while _enemies_to_spawn > 0:
+		_spawn_enemy()
+		_enemies_to_spawn -= 1
+	_start_endless_wave(true)
+	_spawn_timer = 0.0
+
+
+# spawns enemies from the current floor pool using room-provided positions
 func _spawn_enemy() -> void:
 	var index := _enemies_to_spawn
 	var rank := "normal"
@@ -140,10 +165,14 @@ func _spawn_enemy() -> void:
 	elif randf() < elite_chance:
 		rank = "elite"
 
-	var kind := "ranged" if randf() < 0.35 else "melee"
+	var profile := GameCatalog.pick_enemy(floor_number, rank)
+	if GameData.custom_mode:
+		var kind: String = _custom_queue.pop_back()
+		rank = "boss" if kind == "boss" else "normal"
+		profile = GameCatalog.pick_enemy(floor_number, "boss") if kind == "boss" else {"id": kind, "name": kind.capitalize(), "kind": kind}
 	var enemy := EnemyActor.new()
-	enemy.configure(kind, rank, floor_number, player, _wave_room)
-	enemy.starts_armored = rank == "boss" or (rank == "elite" and randf() < 0.7) or randf() < armored_enemy_chance
+	enemy.configure(str(profile["kind"]), rank, floor_number, player, _wave_room, str(profile["id"]), str(profile["name"]))
+	enemy.starts_armored = rank == "boss" or (not GameData.custom_mode and ((rank == "elite" and randf() < 0.7) or randf() < armored_enemy_chance))
 	var spawn_position := player.global_position + Vector2.RIGHT.rotated(randf_range(0.0, TAU)) * 300.0
 	if world.has_method("get_enemy_spawn_position"):
 		spawn_position = world.call("get_enemy_spawn_position", player.global_position)

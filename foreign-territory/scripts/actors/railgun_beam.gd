@@ -57,4 +57,4 @@ func fire(attacker: PlayerController, damage: float, critical: bool, max_hits: i
 	for index in range(mini(max_hits, targets.size())):
 		var enemy := targets[index]["enemy"] as EnemyActor
 		if is_instance_valid(enemy) and enemy.is_alive():
-			enemy.take_damage(damage, critical, attacker)
+			enemy.take_damage(damage, critical, attacker, true, true)
