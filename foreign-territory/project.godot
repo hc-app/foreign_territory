@@ -22,11 +22,13 @@ UppercaseUi="*uid://27i8jxncwwfe"
 
 [display]
 
+window/size/viewport_width=2000
+window/size/viewport_height=1400
+window/size/mode=2
+window/size/window_width_override=1280
+window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
-window/size/viewport_width=1152
-window/size/viewport_height=648
-window/size/mode=2
 
 [dotnet]
 

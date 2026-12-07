@@ -3,7 +3,7 @@ class_name MainMenu
 
 signal start_requested(endless_mode: bool)
 
-const MENU_ZOOM := 1.0
+const MENU_ZOOM := 1.3
 
 var _custom_open: bool = false
 var _custom_hard: bool = false
