@@ -1,7 +1,7 @@
 extends RefCounted
 class_name EnemyConstants
 
-# one tile of the room grid(30x30 tiles)
+# one tile room grid(30x30 tiles)
 const TILE: float = 30.0
 # one heart of player health to HealthComponent(twice)
 const HEART: float = 2.0
