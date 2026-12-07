@@ -9,11 +9,6 @@ var critical_hit: bool = false
 var source: Node2D
 var lifetime: float = 3.0
 var max_hits: int = 1
-var primary: bool = false
-var energy: bool = false
-var secondary: bool = false
-var direct_procs: bool = true
-var excluded_targets: Array[int] = []
 var _hit_targets: Array[int] = []
 
 
@@ -50,24 +45,18 @@ func _draw() -> void:
 
 # damages a valid target and removes the projectile
 func _on_body_entered(body: Node2D) -> void:
-	if is_queued_for_deletion() or body == source or not body.has_method("take_damage"):
+	if body == source or not body.has_method("take_damage"):
 		return
 	if hostile and not body.is_in_group("player"):
 		return
 	if not hostile and not body.is_in_group("enemies"):
 		return
-	if excluded_targets.has(body.get_instance_id()) or _hit_targets.has(body.get_instance_id()):
+	if _hit_targets.has(body.get_instance_id()):
 		return
 	_hit_targets.append(body.get_instance_id())
 	if hostile:
 		body.take_damage(damage)
 	else:
-		var enemy := body as EnemyActor
-		var attacker := source as PlayerController
-		if enemy == null or not enemy.is_alive():
-			return
-		enemy.take_damage(damage, critical_hit, attacker, direct_procs and not secondary, energy, true)
-		if is_instance_valid(attacker) and attacker.relic_controller != null and not secondary:
-			attacker.relic_controller.on_projectile_hit(self, enemy)
+		body.take_damage(damage, critical_hit, source as PlayerController)
 	if _hit_targets.size() >= max_hits:
 		queue_free()
