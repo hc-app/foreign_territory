@@ -24,8 +24,8 @@ var crit_damage: float = BASE_CRIT_DAMAGE
 var luck: float = 0.0
 var area_radius: float = 1.0
 var status_potency: float = 1.0
-var dash_speed: float = 200.0
-var dash_duration: float = 0.7
+var dash_speed: float = 360.0
+var dash_duration: float = 0.25
 var dash_cooldown: float = 1.5
 var max_dash_charges: int = 1
 var dash_charges: int = 1
@@ -97,13 +97,16 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("dash"):
 		_try_dash()
 	if _dash_time_left > 0.0:
-		_dash_time_left -= delta
 		velocity = _dash_direction * dash_speed
 	else:
 		velocity = Input.get_vector("move_left", "move_right", "move_up", "move_down") * move_speed
 	move_and_slide()
 	position = position.clamp(arena_bounds.position, arena_bounds.end)
 	_update_sprite()
+	if _dash_time_left > 0.0:
+		_dash_time_left = maxf(0.0, _dash_time_left - delta)
+		if is_zero_approx(_dash_time_left):
+			_dash_time_left = 0.0
 	queue_redraw()
 
 
@@ -171,6 +174,9 @@ func _try_dash() -> void:
 	if was_full:
 		_dash_recharge_time = dash_cooldown
 	_dash_time_left = dash_duration
+	if sprite != null:
+		sprite.play("dash")
+		sprite.set_frame_and_progress(0, 0.0)
 	AudioManager.play_sfx("player_dash", -3.0)
 	_invulnerable_time = dash_duration + 0.08
 	relic_controller.on_dashed()

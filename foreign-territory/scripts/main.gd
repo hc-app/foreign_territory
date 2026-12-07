@@ -51,7 +51,7 @@ func _fit_window_to_screen() -> void:
 	DisplayServer.window_set_size(target)
 	DisplayServer.window_set_position(usable.position + (usable.size - target) / 2)
 
-# defines movement and dashing without editing the team's input settings
+# defines gameplay controls without editing the team's input settings
 func _setup_input() -> void:
 	var controls := {
 		"move_left": [KEY_A, KEY_LEFT],
@@ -59,6 +59,7 @@ func _setup_input() -> void:
 		"move_up": [KEY_W, KEY_UP],
 		"move_down": [KEY_S, KEY_DOWN],
 		"dash": [KEY_SPACE],
+		"toggle_aim": [KEY_T],
 		"interact": [KEY_E],
 		"pause": [KEY_ESCAPE],
 	}
