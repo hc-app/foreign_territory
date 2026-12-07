@@ -54,9 +54,9 @@ func _ready() -> void:
 	collision_layer = 1
 	collision_mask = 4
 	var collision := CollisionShape2D.new()
-	var circle := CircleShape2D.new()
-	circle.radius = 14.0
-	collision.shape = circle
+	var box := RectangleShape2D.new()
+	box.size = Vector2(14, 16)
+	collision.shape = box
 	add_child(collision)
 
 	sprite = SPRITE_SCENE.instantiate() as AnimatedSprite2D

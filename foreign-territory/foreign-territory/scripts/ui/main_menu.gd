@@ -38,12 +38,12 @@ func _render() -> void:
 	layout.add_theme_constant_override("separation", 12)
 	margin.add_child(layout)
 
-	_add_label(layout, "FOREIGN TERRITORY", 30)
-	_add_label(layout, "Meta currency: %d" % GameData.currency, 20)
+	_add_label(layout, "FOREIGN TERRITORY", 36)
+	_add_label(layout, "Meta currency: %d" % GameData.currency,18)
 	if _shop_open:
 		_build_shop(layout)
 	else:
-		_add_label(layout, "Alien survival | Top-down roguelite", 17)
+		_add_label(layout, "Alien survival | Top-down roguelite", 8)
 		_add_button(layout, "Start Campaign", func() -> void: start_requested.emit(false))
 		_add_label(layout, "SELECT DIFFICULTY", 20)
 		_add_button(
@@ -71,17 +71,17 @@ func _render() -> void:
 
 		_add_button(layout, "Permanent Upgrades", _open_shop)
 		_add_button(layout, "Quit", func() -> void: get_tree().quit())
-		_add_label(layout, "WASD / arrow keys: move   |   Space: dash", 15)
+		_add_label(layout, "WASD / arrow keys: move   |   Space: dash", 18)
 
 
 # displays purchase choices using the shared upgrade catalog
 func _build_shop(layout: VBoxContainer) -> void:
-	_add_label(layout, "PERMANENT UPGRADES", 22)
+	_add_label(layout, "PERMANENT UPGRADES", 27)
 	for entry in GameCatalog.META_UPGRADES:
 		var current_level := GameData.get_level(entry["id"])
 		var max_level: int = entry["max_level"]
 		var label_text := "%s  (%d/%d)  —  %s" % [entry["name"], current_level, max_level, entry["description"]]
-		_add_label(layout, label_text, 16)
+		_add_label(layout, label_text, 18)
 		var button_text := "MAXED" if current_level >= max_level else "Buy for %d currency" % GameData.get_cost(entry)
 		var button := _add_button(layout, button_text, _buy_upgrade.bind(entry["id"]))
 		button.disabled = current_level >= max_level or GameData.currency < GameData.get_cost(entry)

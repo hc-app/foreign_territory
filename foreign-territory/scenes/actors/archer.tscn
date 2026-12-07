@@ -211,6 +211,6 @@ animations = [{
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" unique_id=595276247]
 sprite_frames = SubResource("SpriteFrames_8tx0n")
-animation = &"death"
-frame = 2
-frame_progress = 0.4156138
+animation = &"hurt"
+frame = 1
+frame_progress = 0.7867043

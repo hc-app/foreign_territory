@@ -30,7 +30,7 @@ func _render() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(560, 260)
+	panel.custom_minimum_size = Vector2(940, 380)
 	center.add_child(panel)
 	var margin := MarginContainer.new()
 	for edge in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
@@ -40,8 +40,8 @@ func _render() -> void:
 	layout.add_theme_constant_override("separation", 12)
 	margin.add_child(layout)
 
-	_add_label(layout, "FOREIGN TERRITORY", 30)
-	_add_label(layout, "Meta currency: %d" % GameData.currency, 20)
+	_add_label(layout, "FOREIGN TERRITORY", 54)
+	_add_label(layout, "META CURRENCY: %d" % GameData.currency, 36)
 	if _custom_open:
 		_build_custom(layout)
 	elif _shop_open:
@@ -55,27 +55,27 @@ func _render() -> void:
 		scroll.add_child(shop)
 		_build_shop(shop)
 	else:
-		_add_label(layout, "Alien survival | Top-down roguelite", 17)
-		_add_button(layout, "Easy Mode", func() -> void:
+		_add_label(layout, "ALIEN SURVIVAL | TOP-DOWN ROGUELITE", 36)
+		_add_button(layout, "EASY MODE", func() -> void:
 			GameData.custom_mode = false
 			GameData.difficulty = GameData.Difficulty.EASY
 			start_requested.emit(false))
-		_add_button(layout, "Hard Mode", func() -> void:
+		_add_button(layout, "HARD MODE", func() -> void:
 			GameData.custom_mode = false
 			GameData.difficulty = GameData.Difficulty.HARD
 			start_requested.emit(false))
-		_add_button(layout, "Endless Waves (Testing)", func() -> void:
+		_add_button(layout, "ENDLESS WAVES (TESTING)", func() -> void:
 			GameData.custom_mode = false
 			GameData.difficulty = GameData.Difficulty.EASY
 			start_requested.emit(true))
-		_add_button(layout, "Endless Waves (Hard Testing)", func() -> void:
+		_add_button(layout, "ENDLESS WAVES (HARD TESTING)", func() -> void:
 			GameData.custom_mode = false
 			GameData.difficulty = GameData.Difficulty.HARD
 			start_requested.emit(true))
-		_add_button(layout, "Custom Testing Mode", _open_custom)
-		_add_button(layout, "Permanent Upgrades", _open_shop)
-		_add_button(layout, "Quit", func() -> void: get_tree().quit())
-		_add_label(layout, "WASD / arrow keys: move   |   Space: dash", 15)
+		_add_button(layout, "CUSTOM TESTING MODE", _open_custom)
+		_add_button(layout, "PERMANENT UPGRADES", _open_shop)
+		_add_button(layout, "QUIT", func() -> void: get_tree().quit())
+		_add_label(layout, "WASD / ARROW KEYS : MOVE   |   SPACE : DASH", 32)
 
 
 # displays purchase choices using the shared upgrade catalog

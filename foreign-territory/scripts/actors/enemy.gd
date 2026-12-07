@@ -199,6 +199,10 @@ func _physics_process(delta: float) -> void:
 	_pull_time = maxf(0.0, _pull_time - delta)
 	var to_player := player.global_position - global_position
 	var distance := to_player.length()
+	if sprite != null:
+		sprite.flip_h = to_player.x < 0.0
+		if _action_time <= 0.0:
+			sprite.play("walk" if velocity.length() > 1.0 else "idle")
 	var desired_range := 215.0 if enemy_kind == "ranged" or tier == "boss" else 20.0
 	var approach_speed := move_speed
 	if enemy_kind == "melee" and tier != "boss":
@@ -247,7 +251,10 @@ func _physics_process(delta: float) -> void:
 	if sprite != null:
 		sprite.flip_h = to_player.x < 0.0
 		if _action_time <= 0.0:
-			sprite.play("walk" if velocity.length() > 1.0 else "idle")
+			if velocity.length() > 1.0:
+				sprite.play("walk")
+			else:
+				sprite.play("idle")
 	queue_redraw()
 
 
@@ -482,7 +489,7 @@ func take_damage(amount: float, is_critical: bool = false, attacker: PlayerContr
 		remaining = armor_component.absorb_damage(amount, armor_multiplier)
 	_show_damage_feedback(remaining, is_critical)
 	health_component.take_damage(remaining)
-	if is_alive() and _action_time <= 0.0:
+	if is_alive():
 		_play_once("hurt")
 	if not is_alive() and energy_hit and attacker != null and attacker.relic_controller != null:
 		attacker.relic_controller.on_energy_kill(global_position)
