@@ -5,7 +5,7 @@ signal status_changed
 signal died
 
 const BASE_HEALTH = 8.0
-const BASE_DAMAGE = 3.0
+const BASE_DAMAGE = 6.0
 const BASE_SPEED = 120.0
 const BASE_ATTACK_INTERVAL = 0.5
 const BASE_CRIT_CHANCE = 0.05

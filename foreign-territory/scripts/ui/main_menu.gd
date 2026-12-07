@@ -3,6 +3,8 @@ class_name MainMenu
 
 signal start_requested(endless_mode: bool)
 
+const MENU_ZOOM := 1.3
+
 var _custom_open: bool = false
 var _custom_hard: bool = false
 var _shop_open: bool = false
@@ -10,10 +12,15 @@ var _shop_open: bool = false
 
 # creates the title screen and keeps purchased upgrades up to date
 func _ready() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	set_anchors_preset(Control.PRESET_TOP_LEFT)
+	scale = Vector2(MENU_ZOOM, MENU_ZOOM)
+	_fit_to_screen()  
+	get_viewport().size_changed.connect(_fit_to_screen)  
 	GameData.changed.connect(_render)
 	_render()
 
+func _fit_to_screen() -> void:
+	size = get_viewport_rect().size / MENU_ZOOM
 
 # rebuilds the main menu or meta-upgrade shop after a purchase
 func _render() -> void:
@@ -21,7 +28,7 @@ func _render() -> void:
 		remove_child(child)
 		child.queue_free()
 	var background := ColorRect.new()
-	background.color = Color(0.055, 0.085, 0.11)
+	background.color = Color("#6da98d")
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
@@ -85,7 +92,7 @@ func _build_shop(layout: VBoxContainer) -> void:
 		var current_level := GameData.get_level(entry["id"])
 		var max_level: int = entry["max_level"]
 		var label_text := "%s  (%d/%d)  —  %s" % [entry["name"], current_level, max_level, entry["description"]]
-		_add_label(layout, label_text, 16)
+		_add_label(layout, label_text, 27)
 		var button_text := "MAXED" if current_level >= max_level else "Buy for %d currency" % GameData.get_cost(entry)
 		var button := _add_button(layout, button_text, _buy_upgrade.bind(entry["id"]))
 		button.disabled = current_level >= max_level or GameData.currency < GameData.get_cost(entry)

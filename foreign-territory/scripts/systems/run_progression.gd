@@ -26,7 +26,7 @@ func setup(target: PlayerController) -> void:
 # calculates the experience needed to reach the next level
 # will need tweaking
 func experience_required() -> int:
-	return int(ceil(12.0 * pow(float(level), 1.35)))
+	return int(ceil(32.0 * pow(float(level), 1.5)))
 
 
 # adds experience and processes multiple level-ups if necessary
