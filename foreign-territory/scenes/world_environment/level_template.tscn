@@ -1,7 +1,8 @@
-[gd_scene load_steps=5 format=3 uid="uid://rxm1yn3vml0t"]
+[gd_scene format=3 uid="uid://rxm1yn3vml0t"]
 
-[ext_resource type="Script" path="res://scripts/world/level.gd" id="1_level"]
-[ext_resource type="Script" path="res://scripts/actors/player.gd" id="2_player"]
+[ext_resource type="Script" uid="uid://bygy15r2gktxj" path="res://scripts/world/level.gd" id="1_level"]
+[ext_resource type="Script" uid="uid://dd6o4j74v6dvq" path="res://scripts/actors/player.gd" id="2_player"]
+[ext_resource type="TileSet" uid="uid://btjsaf6mf3rq1" path="res://resources/world_environment/tile_set.tres" id="3_32cpw"]
 
 [sub_resource type="Environment" id="Environment_gos3o"]
 
@@ -9,6 +10,7 @@
 
 [node name="LevelTemplate" type="Node2D" unique_id=580886146]
 script = ExtResource("1_level")
+room_bounds = Rect2(-240, -160, 560, 320)
 
 [node name="Player" type="CharacterBody2D" parent="." unique_id=1079101337]
 script = ExtResource("2_player")
@@ -20,17 +22,35 @@ environment = SubResource("Environment_gos3o")
 camera_attributes = SubResource("CameraAttributesPractical_8ui2r")
 
 [node name="Ground" type="TileMapLayer" parent="." unique_id=1637271307]
+tile_set = ExtResource("3_32cpw")
 
-[node name="Walls" type="TileMapLayer" parent="." unique_id=1429069681]
+[node name="Grass" type="TileMapLayer" parent="." unique_id=626813086]
+tile_set = ExtResource("3_32cpw")
+
+[node name="Buildings" type="TileMapLayer" parent="." unique_id=1132898410]
+tile_set = ExtResource("3_32cpw")
+
+[node name="Details" type="TileMapLayer" parent="." unique_id=947418401]
+tile_set = ExtResource("3_32cpw")
 
 [node name="Level_Objects" type="TileMapLayer" parent="." unique_id=887353443]
 
 [node name="Parallax2D" type="Parallax2D" parent="." unique_id=1685364383]
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=55884763]
+zoom = Vector2(3.5, 3.5)
 
 [node name="DirectionalLight2D" type="DirectionalLight2D" parent="." unique_id=589005344]
+visible = false
 
 [node name="PointLight2D" type="PointLight2D" parent="." unique_id=228061745]
 
 [node name="AudioStreamPlayer2D" type="AudioStreamPlayer2D" parent="." unique_id=1856705463]
+
+[node name="BoundsGuide" type="ReferenceRect" parent="." unique_id=1212233256]
+offset_left = -256.0
+offset_top = -176.0
+offset_right = 336.0
+offset_bottom = 176.0
+border_color = Color(0.63046503, 0.8212882, 1, 1)
+border_width = 2.0

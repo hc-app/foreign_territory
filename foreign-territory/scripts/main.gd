@@ -83,6 +83,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 # displays the title screen with the persistent upgrade shop
 func _show_menu() -> void:
+	GameData.custom_mode = false
 	get_tree().paused = false
 	_clear_run()
 	menu_layer = CanvasLayer.new()
@@ -222,6 +223,8 @@ func _load_room(room_index: int, exit_position: Vector2 = Vector2.ZERO, exit_dir
 
 # grants experience, rolls reward drops, and awards elite/boss currency
 func _on_enemy_defeated(enemy: EnemyActor, experience: int, rank: String) -> void:
+	if GameData.custom_mode:
+		return
 	if _run_ended:
 		return
 	progression.add_experience(experience)
@@ -325,6 +328,9 @@ func _on_room_started(floor_number: int, room_number: int) -> void:
 
 # collects leftover rewards and applies room-clear relic effects
 func _on_room_cleared() -> void:
+	if GameData.custom_mode:
+		hud.show_message("Test wave cleared — next wave approaching")
+		return
 	player.relic_controller.on_room_cleared()
 	if not _room_augmentation_dropped:
 		_reward_queue.append("relic")

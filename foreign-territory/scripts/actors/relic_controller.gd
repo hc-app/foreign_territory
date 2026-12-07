@@ -182,6 +182,7 @@ func on_attack_fired(_target_position: Vector2) -> void:
 func on_dashed() -> void:
 	if relic_ids.has("dash_shield"):
 		player.health_component.grant_temporary_shield(2.0 * get_power("dash_shield"))
+		AudioManager.play_sfx("shield_generate", -3.0)
 		_on_energy_activation()
 
 

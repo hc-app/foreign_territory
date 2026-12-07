@@ -12,6 +12,8 @@ var progression: RunProgression
 var director: WaveDirector
 var run_controller: Node2D
 var _status: Label
+var _health_bar: ProgressBar
+var _health_text: Label
 var _combat_stats: Label
 var _dash_bar: ProgressBar
 var _wave_status: Label
@@ -40,6 +42,50 @@ func _ready() -> void:
 	left.offset_bottom = 140
 	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(left)
+	
+	var health_label := Label.new()
+	health_label.text = "HEALTH"
+	health_label.add_theme_font_size_override("font_size", 16)
+	left.add_child(health_label)
+
+	_health_bar = ProgressBar.new()
+	_health_bar.custom_minimum_size = Vector2(300.0, 24.0)
+	_health_bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_health_bar.min_value = 0.0
+	_health_bar.max_value = 100.0
+	_health_bar.value = 100.0
+	_health_bar.show_percentage = false
+	_health_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	# Green health bar.
+	var health_fill := StyleBoxFlat.new()
+	health_fill.bg_color = Color(0.15, 0.8, 0.25)
+	health_fill.set_corner_radius_all(4)
+	_health_bar.add_theme_stylebox_override("fill", health_fill)
+
+	# Dark background.
+	var health_background := StyleBoxFlat.new()
+	health_background.bg_color = Color(0.15, 0.17, 0.19)
+	health_background.set_corner_radius_all(4)
+	_health_bar.add_theme_stylebox_override("background", health_background)
+
+	left.add_child(_health_bar)
+	
+	_health_text = Label.new()
+	_health_text.text = "100 / 100"
+	_health_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_health_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_health_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	_health_text.add_theme_font_size_override("font_size", 16)
+	_health_text.add_theme_color_override("font_color", Color.WHITE)
+	_health_text.add_theme_color_override("font_outline_color", Color.BLACK)
+	_health_text.add_theme_constant_override("outline_size", 4)
+
+	_health_bar.add_child(_health_text)
+	_health_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
 	_status = Label.new()
 	_status.add_theme_font_size_override("font_size", 19)
 	left.add_child(_status)
@@ -84,8 +130,15 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if player != null and progression != null and director != null and is_instance_valid(player):
 		var health := player.health_component
-		_status.text = "HP %.1f/%.1f  Shield %.1f  Damage %.1f" % [
-			health.health, health.max_health, health.total_shield(), player.attack_damage
+		_health_bar.max_value = health.max_health
+		_health_bar.value = health.health
+		_health_text.text = "%.1f / %.1f" % [
+			health.health,
+			health.max_health
+		]
+
+		_status.text = "Shield %.1f  Damage %.1f" % [
+			health.total_shield(), player.attack_damage
 		]
 		_combat_stats.text = "Crit %.1f%% (+%.0f%% damage)  Luck %.1f" % [
 			player.crit_chance * 100.0, player.crit_damage * 100.0, player.luck

@@ -27,6 +27,7 @@ var wave_number: int = 0
 var room_is_cleared: bool = false
 var player: PlayerController
 var world: Node2D
+var _custom_queue: Array[String] = []
 var _enemies_to_spawn: int = 0
 var _alive_enemies: int = 0
 var _spawn_timer: float = 0.0
@@ -114,6 +115,13 @@ func _start_room(preserve_enemies: bool = false) -> void:
 	_enemies_to_spawn = mini(maximum_enemies_per_room, count)
 	if wave_room == rooms_per_floor:
 		_enemies_to_spawn += 1
+	if GameData.custom_mode:
+		_custom_queue.clear()
+		for key in ["melee", "ranged", "charger_count", "sniper_count", "boss"]:
+			for i in range(int(GameData.custom_settings[key])):
+				_custom_queue.append(str(key).trim_suffix("_count"))
+		_custom_queue.shuffle()
+		_enemies_to_spawn = _custom_queue.size()
 	_spawn_timer = 0.4 * spawn_pacing_multiplier
 	if not preserve_enemies:
 		_alive_enemies = 0
@@ -124,6 +132,8 @@ func _start_room(preserve_enemies: bool = false) -> void:
 func _start_endless_wave(preserve_enemies: bool = false) -> void:
 	wave_number += 1
 	floor_number = 1 + int(floor(float(wave_number - 1) / float(rooms_per_floor)))
+	if GameData.custom_mode:
+		floor_number = int(GameData.custom_settings["floor"])
 	room_number = 1
 	_running = true
 	_between_waves = false
@@ -153,9 +163,13 @@ func _spawn_enemy() -> void:
 		rank = "elite"
 
 	var profile := GameCatalog.pick_enemy(floor_number, rank)
+	if GameData.custom_mode:
+		var kind: String = _custom_queue.pop_back()
+		rank = "boss" if kind == "boss" else "normal"
+		profile = GameCatalog.pick_enemy(floor_number, "boss") if kind == "boss" else {"id": kind, "name": kind.capitalize(), "kind": kind}
 	var enemy := EnemyActor.new()
 	enemy.configure(str(profile["kind"]), rank, floor_number, player, _wave_room, str(profile["id"]), str(profile["name"]))
-	enemy.starts_armored = rank == "boss" or (rank == "elite" and randf() < 0.7) or randf() < armored_enemy_chance
+	enemy.starts_armored = rank == "boss" or (not GameData.custom_mode and ((rank == "elite" and randf() < 0.7) or randf() < armored_enemy_chance))
 	var spawn_position := player.global_position + Vector2.RIGHT.rotated(randf_range(0.0, TAU)) * 300.0
 	if world.has_method("get_enemy_spawn_position"):
 		spawn_position = world.call("get_enemy_spawn_position", player.global_position)
