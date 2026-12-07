@@ -35,9 +35,21 @@ var _pending_exit_direction: String = "right"
 
 # creates the input actions and opens the main menu
 func _ready() -> void:
+	_fit_window_to_screen()
 	_setup_input()
 	_show_menu()
 
+func _fit_window_to_screen() -> void:
+	var screen_index := DisplayServer.window_get_current_screen()
+	var usable := DisplayServer.screen_get_usable_rect(screen_index)
+	var target := Vector2i(mini(1600, usable.size.x), mini(900, usable.size.y))
+	if target.x * 9 > target.y * 16:
+		target.x = int(target.y * 16.0 / 9.0)
+	else:
+		target.y = int(target.x * 9.0 / 16.0)
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	DisplayServer.window_set_size(target)
+	DisplayServer.window_set_position(usable.position + (usable.size - target) / 2)
 
 # defines movement and dashing without editing the team's input settings
 func _setup_input() -> void:
