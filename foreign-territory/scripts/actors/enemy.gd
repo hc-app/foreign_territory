@@ -12,6 +12,27 @@ const SPRITE_SCENES := {
 	"irradiated_archer": "res://scenes/actors/archer.tscn"
 }
 
+# projectile art per enemy type; enemies without an entry fire the placeholder circle
+const PROJECTILE_STYLES := {
+	"archer": {
+		"texture": "res://assets/projectiles/Arrow_Red_16_Right.png",
+		"frames": 2,
+		"fps": 14.0,
+		"impact": "res://assets/projectiles/Arrow_Stuck_Red_16_Right.png",
+		"impact_frames": 8,
+		"impact_fps": 16.0,
+	},
+	"groundskeeper": {
+		"texture": "res://assets/projectiles/Throwing_Axe_Steel_16_Right.png",
+		"frames": 8,
+		"fps": 25.0,
+		"impact": "res://assets/projectiles/Dust_Hit_Stone_16_Right.png",
+		"impact_frames": 6,
+		"impact_fps": 18.0,
+		"scale": 2.0,
+	},
+}
+
 var tier: String = "normal"
 var enemy_kind: String = "melee"
 var enemy_type: String = "melee"
@@ -473,6 +494,15 @@ func _fire_projectile(direction: Vector2, speed: float = 255.0, damage_multiplie
 	projectile.direction = direction
 	projectile.speed = speed
 	projectile.damage = contact_damage * damage_multiplier * (1.0 if tier == "normal" else 2.0)
+	if PROJECTILE_STYLES.has(enemy_type):
+		var style: Dictionary = PROJECTILE_STYLES[enemy_type]
+		projectile.sprite_texture = load(style["texture"])
+		projectile.sprite_frame_count = style["frames"]
+		projectile.sprite_fps = style["fps"]
+		projectile.impact_texture = load(style["impact"])
+		projectile.impact_frame_count = style["impact_frames"]
+		projectile.impact_fps = style["impact_fps"]
+		projectile.sprite_scale = style.get("scale", 1.0)
 	get_parent().add_child(projectile)
 	projectile.global_position = global_position + direction * 24.0
 
