@@ -253,5 +253,5 @@ texture = ExtResource("1_xs2qd")
 9:14/0 = 0
 
 [resource]
-physics_layer_0/collision_layer = 4
+physics_layer_0/collision_layer = 5
 sources/0 = SubResource("TileSetAtlasSource_wrwrp")

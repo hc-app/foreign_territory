@@ -9,6 +9,8 @@ var _attack_timer: float = 0.0
 
 # fires at the nearest enemy whenever the automatic attack is ready
 func _physics_process(delta: float) -> void:
+	if not bool(GameData.setting("attacks", true)):
+		return
 	if player == null or not player.is_alive():
 		return
 	_attack_timer -= delta
@@ -44,6 +46,8 @@ func get_nearest_enemies() -> Array[EnemyActor]:
 
 # spawns a plasma ball toward a chosen enemy without an angle offset
 func fire_at(target_position: Vector2) -> void:
+	if not bool(GameData.setting("attacks", true)):
+		return
 	var aim := (target_position - player.global_position).normalized()
 	if aim == Vector2.ZERO:
 		aim = Vector2.RIGHT
@@ -57,3 +61,4 @@ func fire_at(target_position: Vector2) -> void:
 	projectile.critical_hit = bool(hit["critical"])
 	player.get_parent().add_child(projectile)
 	projectile.global_position = player.global_position + projectile.direction * 22.0
+	AudioManager.play_sfx("player_shoot", -8.0, true)
