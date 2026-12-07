@@ -10,7 +10,8 @@ signal menu_requested
 const HEART_TEXTURE := preload("res://assets/UI/receptable/Heart.png")  
 const HEALTH_PER_HEART := 1
 const UI_PIXEL_SCALE := 4
-const OVERLAY_ZOOM := 1.5
+const OVERLAY_ZOOM := 0.5
+const HUD_ZOOM := 1.5  
 
 var player: PlayerController
 var progression: RunProgression
@@ -46,10 +47,11 @@ func _ready() -> void:
 	var left := VBoxContainer.new()
 	left.offset_left = 20
 	left.offset_top = 16
-	left.offset_right = 650
+	left.offset_right = 325
 	left.offset_bottom = 140
 	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(left)
+	left.scale = Vector2(HUD_ZOOM, HUD_ZOOM)
 	
 	_hearts = HBoxContainer.new() 
 	_hearts.add_theme_constant_override("separation", 2)
@@ -64,7 +66,7 @@ func _ready() -> void:
 	_xp_bar.stretch_margin_right = 1
 	_xp_bar.stretch_margin_top = 1
 	_xp_bar.stretch_margin_bottom = 1
-	_xp_bar.custom_minimum_size = Vector2(300.0, 4.0 * UI_PIXEL_SCALE)
+	_xp_bar.custom_minimum_size = Vector2(300.0, 1.0 * UI_PIXEL_SCALE)
 	_xp_bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_xp_bar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_xp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -72,27 +74,28 @@ func _ready() -> void:
 
 
 	_status = Label.new()
-	_status.add_theme_font_size_override("font_size", 27)
+	_status.add_theme_font_size_override("font_size", 9)
 	left.add_child(_status)
 	_combat_stats = Label.new()
-	_combat_stats.add_theme_font_size_override("font_size", 27)
+	_combat_stats.add_theme_font_size_override("font_size", 9)
 	left.add_child(_combat_stats)
 	_wave_status = Label.new()
-	_wave_status.add_theme_font_size_override("font_size", 27)
+	_wave_status.add_theme_font_size_override("font_size", 9)
 	left.add_child(_wave_status)
 	_resource_stats = Label.new()
-	_resource_stats.add_theme_font_size_override("font_size", 27)
+	_resource_stats.add_theme_font_size_override("font_size",  9)
 	left.add_child(_resource_stats)
 	_archetype_stats = Label.new()
-	_archetype_stats.add_theme_font_size_override("font_size", 27)
+	_archetype_stats.add_theme_font_size_override("font_size", 9)
 	left.add_child(_archetype_stats)
 	_dash_bar = ProgressBar.new()
-	_dash_bar.custom_minimum_size = Vector2(245.0, 18.0)
+	_dash_bar.custom_minimum_size = Vector2(240.0, 4.0)
+	_dash_bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_dash_bar.max_value = 100.0
 	_dash_bar.show_percentage = false
 	left.add_child(_dash_bar)
 	_message = Label.new()
-	_message.add_theme_font_size_override("font_size", 27)
+	_message.add_theme_font_size_override("font_size", 9)
 	_message.modulate = Color(1.0, 0.92, 0.62)
 	left.add_child(_message)
 
@@ -180,7 +183,7 @@ func _update_hearts(current: float, maximum: float) -> void:
 		var atlas := AtlasTexture.new()
 		atlas.atlas = HEART_TEXTURE
 		heart.texture = atlas
-		heart.custom_minimum_size = Vector2(16, 16) * UI_PIXEL_SCALE
+		heart.custom_minimum_size = Vector2(9, 9) * UI_PIXEL_SCALE
 		heart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		heart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		heart.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
