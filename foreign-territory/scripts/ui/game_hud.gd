@@ -10,8 +10,8 @@ signal menu_requested
 const HEART_TEXTURE := preload("res://assets/UI/receptable/Heart.png")  
 const HEALTH_PER_HEART := 1
 const UI_PIXEL_SCALE := 4
-const OVERLAY_ZOOM := 0.5
-const HUD_ZOOM := 1.5  
+const OVERLAY_ZOOM := 1
+const HUD_ZOOM := 3
 
 var player: PlayerController
 var progression: RunProgression
@@ -101,7 +101,7 @@ func _ready() -> void:
 
 	var help := Label.new()
 	help.text = "WASD / Arrows: move  •  Space: dash  •  T: toggle aim  •  E: door  •  Esc: pause"
-	help.add_theme_font_size_override("font_size", 18)
+	help.add_theme_font_size_override("font_size", 45)
 	canvas.add_child(help)
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)  
 	help.grow_vertical = Control.GROW_DIRECTION_BEGIN 
