@@ -101,7 +101,7 @@ func _ready() -> void:
 
 	var help := Label.new()
 	help.text = "WASD / Arrows: move  •  Space: dash  •  T: toggle aim  •  E: door  •  Esc: pause"
-	help.add_theme_font_size_override("font_size", 27)
+	help.add_theme_font_size_override("font_size", 18)
 	canvas.add_child(help)
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)  
 	help.grow_vertical = Control.GROW_DIRECTION_BEGIN 
