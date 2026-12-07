@@ -36,6 +36,7 @@ project/assembly_name="ForeignTerritory"
 
 [gui]
 
+theme/default_font_multichannel_signed_distance_field=true
 theme/custom="uid://bt7r1hxd26lmh"
 
 [physics]
