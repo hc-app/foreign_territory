@@ -7,11 +7,18 @@ signal pause_requested
 signal restart_requested
 signal menu_requested
 
+const HEART_TEXTURE := preload("res://assets/UI/receptable/Heart.png")  
+const HEALTH_PER_HEART := 1
+const UI_PIXEL_SCALE := 4
+const OVERLAY_ZOOM := 1.5
+
 var player: PlayerController
 var progression: RunProgression
 var director: WaveDirector
 var run_controller: Node2D
 var _status: Label
+var _health_bar: ProgressBar
+var _health_text: Label
 var _combat_stats: Label
 var _dash_bar: ProgressBar
 var _wave_status: Label
@@ -22,6 +29,8 @@ var _help: Label
 var _overlay: Control
 var pause_menu_open: bool = false
 var _message_time: float = 0.0
+var _hearts: HBoxContainer  
+var _xp_bar: TextureProgressBar  
 
 
 # builds the gameplay HUD and controls that still work while paused
@@ -40,20 +49,41 @@ func _ready() -> void:
 	left.offset_bottom = 140
 	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(left)
+	
+	_hearts = HBoxContainer.new() 
+	_hearts.add_theme_constant_override("separation", 2)
+	_hearts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left.add_child(_hearts)
+
+	_xp_bar = TextureProgressBar.new()
+	_xp_bar.texture_under = preload("res://assets/UI/receptable/LifeBarMiniUnder.png")
+	_xp_bar.texture_progress = preload("res://assets/UI/receptable/LifeBarMiniProgress.png")
+	_xp_bar.nine_patch_stretch = true
+	_xp_bar.stretch_margin_left = 1
+	_xp_bar.stretch_margin_right = 1
+	_xp_bar.stretch_margin_top = 1
+	_xp_bar.stretch_margin_bottom = 1
+	_xp_bar.custom_minimum_size = Vector2(300.0, 4.0 * UI_PIXEL_SCALE)
+	_xp_bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_xp_bar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_xp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left.add_child(_xp_bar)
+
+
 	_status = Label.new()
-	_status.add_theme_font_size_override("font_size", 19)
+	_status.add_theme_font_size_override("font_size", 27)
 	left.add_child(_status)
 	_combat_stats = Label.new()
-	_combat_stats.add_theme_font_size_override("font_size", 17)
+	_combat_stats.add_theme_font_size_override("font_size", 27)
 	left.add_child(_combat_stats)
 	_wave_status = Label.new()
-	_wave_status.add_theme_font_size_override("font_size", 18)
+	_wave_status.add_theme_font_size_override("font_size", 27)
 	left.add_child(_wave_status)
 	_resource_stats = Label.new()
-	_resource_stats.add_theme_font_size_override("font_size", 16)
+	_resource_stats.add_theme_font_size_override("font_size", 27)
 	left.add_child(_resource_stats)
 	_archetype_stats = Label.new()
-	_archetype_stats.add_theme_font_size_override("font_size", 16)
+	_archetype_stats.add_theme_font_size_override("font_size", 27)
 	left.add_child(_archetype_stats)
 	_dash_bar = ProgressBar.new()
 	_dash_bar.custom_minimum_size = Vector2(245.0, 18.0)
@@ -61,15 +91,18 @@ func _ready() -> void:
 	_dash_bar.show_percentage = false
 	left.add_child(_dash_bar)
 	_message = Label.new()
-	_message.add_theme_font_size_override("font_size", 18)
+	_message.add_theme_font_size_override("font_size", 27)
 	_message.modulate = Color(1.0, 0.92, 0.62)
 	left.add_child(_message)
 
 	var help := Label.new()
 	help.text = "WASD / Arrows: move  •  Space: dash  •  E: door  •  Esc: pause"
-	help.position = Vector2(20, 665)
-	help.add_theme_font_size_override("font_size", 16)
+	help.add_theme_font_size_override("font_size", 27)
 	canvas.add_child(help)
+	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)  
+	help.grow_vertical = Control.GROW_DIRECTION_BEGIN 
+	help.offset_left = 20 
+	help.offset_bottom = -16  
 	_help = help
 
 
@@ -84,8 +117,12 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if player != null and progression != null and director != null and is_instance_valid(player):
 		var health := player.health_component
-		_status.text = "HP %.1f/%.1f  Shield %.1f  Damage %.1f" % [
-			health.health, health.max_health, health.total_shield(), player.attack_damage
+		_update_hearts(health.health, health.max_health)  # NEW
+		_xp_bar.max_value = progression.experience_required()  # NEW
+		_xp_bar.value = progression.experience  # NEW
+
+		_status.text = "Shield %.1f  Damage %.1f" % [
+			health.total_shield(), player.attack_damage
 		]
 		_combat_stats.text = "Crit %.1f%% (+%.0f%% damage)  Luck %.1f" % [
 			player.crit_chance * 100.0, player.crit_damage * 100.0, player.luck
@@ -121,6 +158,28 @@ func _process(delta: float) -> void:
 		if _message_time <= 0.0:
 			_message.text = ""
 
+func _update_hearts(current: float, maximum: float) -> void:
+	var heart_count := ceili(maximum / HEALTH_PER_HEART)
+	while _hearts.get_child_count() < heart_count:
+		var heart := TextureRect.new()
+		var atlas := AtlasTexture.new()
+		atlas.atlas = HEART_TEXTURE
+		heart.texture = atlas
+		heart.custom_minimum_size = Vector2(16, 16) * UI_PIXEL_SCALE
+		heart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		heart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		heart.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		heart.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_hearts.add_child(heart)
+	while _hearts.get_child_count() > heart_count:
+		var extra := _hearts.get_child(_hearts.get_child_count() - 1)
+		_hearts.remove_child(extra)
+		extra.queue_free()
+	for index in range(heart_count):
+		var fill := clampf((current - index * HEALTH_PER_HEART) / HEALTH_PER_HEART, 0.0, 1.0)
+		var quarters := ceili(fill * 4.0 - 0.001)
+		var atlas := (_hearts.get_child(index) as TextureRect).texture as AtlasTexture
+		atlas.region = Rect2(quarters * 16, 0, 16, 16)
 
 # attaches HUD readouts to this run's gameplay systems
 func setup(target: PlayerController, run_progression: RunProgression, wave_director: WaveDirector) -> void:
@@ -155,8 +214,8 @@ func show_reward(kind: String, options: Array[Dictionary]) -> void:
 		var archetype := str(entry.get("archetype", ""))
 		var secondary := str(entry.get("secondary", ""))
 		var heading := archetype if secondary.is_empty() else archetype + " + " + secondary
-		var card_width := 260.0 if options.size() <= 3 else 250.0
-		button.custom_minimum_size = Vector2(card_width, 330.0)
+		var card_width := 360.0 if options.size() <= 3 else 270.0
+		button.custom_minimum_size = Vector2(card_width, 480.0)
 		button.pressed.connect(_select_reward.bind(entry))
 		cards.add_child(button)
 		var content := VBoxContainer.new()
@@ -168,16 +227,16 @@ func show_reward(kind: String, options: Array[Dictionary]) -> void:
 		content.offset_top = 12.0
 		content.offset_bottom = -12.0
 		content.add_theme_constant_override("separation", 8)
-		_add_card_label(content, heading if not heading.is_empty() else "STAT UPGRADE", GameCatalog.archetype_color(archetype), 16)
+		_add_card_label(content, heading if not heading.is_empty() else "STAT UPGRADE", GameCatalog.archetype_color(archetype), 27)
 		var icon_placeholder := ColorRect.new()
 		icon_placeholder.color = Color(0.23, 0.28, 0.35, 0.7)
 		icon_placeholder.custom_minimum_size = Vector2(76.0, 76.0)
 		icon_placeholder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		icon_placeholder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		content.add_child(icon_placeholder)
-		_add_card_label(content, str(rarity_entry.get("name", "Common")), color, 15)
+		_add_card_label(content, str(rarity_entry.get("name", "Common")), color, 27)
 		_add_card_label(content, str(entry["name"]), color, 19)
-		_add_card_label(content, str(entry["description"]), Color(0.9, 0.92, 0.96), 15)
+		_add_card_label(content, str(entry["description"]), Color(0.9, 0.92, 0.96), 27)
 		if not archetype.is_empty():
 			_add_card_label(content, "%s +1 rank" % archetype, GameCatalog.archetype_color(archetype), 15)
 	var reroll := Button.new()
@@ -251,7 +310,9 @@ func hide_overlay() -> void:
 func _create_overlay() -> void:
 	hide_overlay()
 	_overlay = Control.new()
-	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_overlay.set_anchors_preset(Control.PRESET_TOP_LEFT)  
+	_overlay.scale = Vector2(OVERLAY_ZOOM, OVERLAY_ZOOM)  
+	_overlay.size = get_viewport().get_visible_rect().size / OVERLAY_ZOOM  
 	_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	get_child(0).add_child(_overlay)
 	var dim := ColorRect.new()
