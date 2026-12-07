@@ -27,6 +27,7 @@ var _archetype_stats: Label
 var _message: Label
 var _help: Label
 var _overlay: Control
+var _reward_options: Array[Dictionary] = []
 var pause_menu_open: bool = false
 var _message_time: float = 0.0
 var _hearts: HBoxContainer  
@@ -96,7 +97,7 @@ func _ready() -> void:
 	left.add_child(_message)
 
 	var help := Label.new()
-	help.text = "WASD / Arrows: move  •  Space: dash  •  E: door  •  Esc: pause"
+	help.text = "WASD / Arrows: move  •  Space: dash  •  T: toggle aim  •  E: door  •  Esc: pause"
 	help.add_theme_font_size_override("font_size", 27)
 	canvas.add_child(help)
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)  
@@ -106,11 +107,24 @@ func _ready() -> void:
 	_help = help
 
 
-# opens or closes the pause menu only when no other overlay is active
+# handles pause controls and numbered reward selections
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") and (pause_menu_open or _overlay == null):
 		pause_requested.emit()
 		get_viewport().set_input_as_handled()
+		return
+	if _reward_options.is_empty() or not event is InputEventKey or not event.pressed or event.echo:
+		return
+	var keycode: int = event.physical_keycode if event.physical_keycode != 0 else event.keycode
+	var index := -1
+	if keycode >= KEY_1 and keycode <= KEY_9:
+		index = keycode - KEY_1
+	elif keycode >= KEY_KP_1 and keycode <= KEY_KP_9:
+		index = keycode - KEY_KP_1
+	if index < 0 or index >= _reward_options.size():
+		return
+	get_viewport().set_input_as_handled()
+	_select_reward(_reward_options[index])
 
 
 # updates player and wave values without coupling other scripts to UI nodes
@@ -124,8 +138,9 @@ func _process(delta: float) -> void:
 		_status.text = "Shield %.1f  Damage %.1f" % [
 			health.total_shield(), player.attack_damage
 		]
-		_combat_stats.text = "Crit %.1f%% (+%.0f%% damage)  Luck %.1f" % [
-			player.crit_chance * 100.0, player.crit_damage * 100.0, player.luck
+		_combat_stats.text = "Crit %.1f%% (+%.0f%% damage)  Luck %.1f  Aim: %s" % [
+			player.crit_chance * 100.0, player.crit_damage * 100.0, player.luck,
+			"Cursor" if player.basic_attack.aimed_mode else "Auto"
 		]
 		var part_count := 0
 		var part_goal := 5
@@ -188,7 +203,7 @@ func setup(target: PlayerController, run_progression: RunProgression, wave_direc
 	director = wave_director
 	run_controller = wave_director.get_parent() as Node2D
 	if _help != null and wave_director.endless_waves:
-		_help.text = "WASD / Arrows: move  •  Space: dash  •  Esc: pause  •  Survive waves"
+		_help.text = "WASD / Arrows: move  •  Space: dash  •  T: toggle aim  •  Esc: pause  •  Survive waves"
 
 
 # displays a short message for leveling, drops, and wave changes
@@ -200,13 +215,15 @@ func show_message(value: String) -> void:
 # shows selectable upgrades or relics and pauses gameplay behind them
 func show_reward(kind: String, options: Array[Dictionary]) -> void:
 	_create_overlay()
+	_reward_options.assign(options)
 	var layout := _make_overlay_panel()
 	_add_overlay_label(layout, "CHOOSE AN AUGMENTATION" if kind == "relic" else "CHOOSE AN UPGRADE", 25)
 	_add_overlay_label(layout, progression.get_rank_summary(), 16)
 	var cards := HBoxContainer.new()
 	cards.add_theme_constant_override("separation", 12)
 	layout.add_child(cards)
-	for entry in options:
+	for index in range(options.size()):
+		var entry := options[index]
 		var button := Button.new()
 		var rarity := str(entry.get("rarity", "common"))
 		var rarity_entry := GameCatalog.find_entry(GameCatalog.RARITIES, rarity)
@@ -227,7 +244,10 @@ func show_reward(kind: String, options: Array[Dictionary]) -> void:
 		content.offset_top = 12.0
 		content.offset_bottom = -12.0
 		content.add_theme_constant_override("separation", 8)
-		_add_card_label(content, heading if not heading.is_empty() else "STAT UPGRADE", GameCatalog.archetype_color(archetype), 27)
+		var card_heading := heading if not heading.is_empty() else "STAT UPGRADE"
+		if index < 9:
+			card_heading = "[%d] %s" % [index + 1, card_heading]
+		_add_card_label(content, card_heading, GameCatalog.archetype_color(archetype), 27)
 		var icon_placeholder := ColorRect.new()
 		icon_placeholder.color = Color(0.23, 0.28, 0.35, 0.7)
 		icon_placeholder.custom_minimum_size = Vector2(76.0, 76.0)
@@ -300,7 +320,9 @@ func show_run_end(won: bool) -> void:
 
 # clears the active reward, pause, or end-of-run overlay
 func hide_overlay() -> void:
+	_reward_options.clear()
 	if _overlay != null and is_instance_valid(_overlay):
+		_overlay.hide()
 		_overlay.queue_free()
 	_overlay = null
 	pause_menu_open = false

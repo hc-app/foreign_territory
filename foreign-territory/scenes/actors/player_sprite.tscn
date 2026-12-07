@@ -149,9 +149,9 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_5f7ac")
 }],
-"loop": 1,
+"loop": 0,
 "name": &"dash",
-"speed": 12.0
+"speed": 32.0
 }, {
 "frames": [{
 "duration": 1.0,

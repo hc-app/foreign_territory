@@ -46,6 +46,7 @@ func _setup_input() -> void:
 		"move_up": [KEY_W, KEY_UP],
 		"move_down": [KEY_S, KEY_DOWN],
 		"dash": [KEY_SPACE],
+		"toggle_aim": [KEY_T],
 		"interact": [KEY_E],
 		"pause": [KEY_ESCAPE],
 	}
