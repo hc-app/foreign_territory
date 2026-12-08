@@ -3,7 +3,7 @@ class_name MainMenu
 
 signal start_requested(endless_mode: bool)
 
-const MENU_ZOOM := 1.25
+const MENU_ZOOM := 2
 
 var _custom_open: bool = false
 var _custom_hard: bool = false
@@ -47,8 +47,8 @@ func _render() -> void:
 	layout.add_theme_constant_override("separation", 12)
 	margin.add_child(layout)
 
-	_add_label(layout, "FOREIGN TERRITORY", 54)
-	_add_label(layout, "META CURRENCY: %d" % GameData.currency, 36)
+	_add_label(layout, "FOREIGN TERRITORY", 27)
+	_add_label(layout, "META CURRENCY: %d" % GameData.currency, 18)
 	if _custom_open:
 		_build_custom(layout)
 	elif _shop_open:
@@ -62,7 +62,7 @@ func _render() -> void:
 		scroll.add_child(shop)
 		_build_shop(shop)
 	else:
-		_add_label(layout, "ALIEN SURVIVAL | TOP-DOWN ROGUELITE", 36)
+		_add_label(layout, "ALIEN SURVIVAL | TOP-DOWN ROGUELITE", 27)
 		_add_button(layout, "EASY MODE", func() -> void:
 			GameData.custom_mode = false
 			GameData.difficulty = GameData.Difficulty.EASY
@@ -82,7 +82,7 @@ func _render() -> void:
 		_add_button(layout, "CUSTOM TESTING MODE", _open_custom)
 		_add_button(layout, "PERMANENT UPGRADES", _open_shop)
 		_add_button(layout, "QUIT", func() -> void: get_tree().quit())
-		_add_label(layout, "WASD / ARROW KEYS : MOVE   |   SPACE : DASH", 32)
+		_add_label(layout, "WASD / ARROW KEYS : MOVE   |   SPACE : DASH", 18)
 
 
 # displays purchase choices using the shared upgrade catalog

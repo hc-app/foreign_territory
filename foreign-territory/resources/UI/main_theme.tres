@@ -65,9 +65,13 @@ texture_margin_bottom = 6.0
 
 [resource]
 default_font = ExtResource("3_2abyy")
-default_font_size = 36
+default_font_size = 18
+Button/colors/font_outline_color = Color(0, 0, 0, 1)
+Button/constants/outline_size = 6
 Button/styles/disabled = SubResource("StyleBoxTexture_hrvkv")
 Button/styles/hover = SubResource("StyleBoxTexture_2abyy")
 Button/styles/normal = SubResource("StyleBoxTexture_ko1vo")
 Button/styles/pressed = SubResource("StyleBoxTexture_x5vvh")
+Label/colors/font_outline_color = Color(0, 0, 0, 1)
+Label/constants/outline_size = 6
 PanelContainer/styles/panel = SubResource("StyleBoxTexture_arp4r")
