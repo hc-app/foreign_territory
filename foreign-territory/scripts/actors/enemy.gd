@@ -570,16 +570,24 @@ func _show_damage_feedback(amount: float, is_critical: bool) -> void:
 	var color := Color(1.0, 0.77, 0.2) if is_critical else Color(0.95, 0.97, 1.0)
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_color_override("font_outline_color", Color(0.1, 0.08, 0.08))
-	label.add_theme_constant_override("outline_size", 4)
-	label.add_theme_font_size_override("font_size", 26 if is_critical else 17)
+	label.add_theme_font_override("font", ThemeDB.fallback_font)
+	label.add_theme_constant_override("outline_size", 2 if is_critical else 1)
+	label.add_theme_font_size_override("font_size", 12 if is_critical else 9)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.z_index = 20
 	get_parent().add_child(label)
 	var radius := 14.0 if tier == "normal" else (20.0 if tier == "elite" else 32.0)
-	label.global_position = global_position + Vector2(-34.0 if is_critical else -10.0, -radius - 78.0)
-	var tween := get_tree().create_tween()
+	label.size = label.get_combined_minimum_size()
+	var label_bottom := -radius - 4.0
+	if armor_component != null and armor_component.armor > 0.0:
+		label_bottom = -radius - 25.0
+	elif health_component != null and (health_component.health < health_component.max_health or amount > 0.0):
+		label_bottom = -radius - 16.0
+	var name_top := label_bottom - ThemeDB.fallback_font.get_height(8) - 2.0
+	label.global_position = global_position + Vector2(-label.size.x * 0.5, name_top - label.size.y - 3.0)
+	var tween := label.create_tween()
 	tween.set_parallel(true)
-	tween.tween_property(label, "position", label.position + Vector2(0.0, -42.0), 0.7)
+	tween.tween_property(label, "position", label.position + Vector2(0.0, -20.0), 0.7)
 	tween.tween_property(label, "modulate:a", 0.0, 0.7)
 	tween.chain().tween_callback(label.queue_free)
 	if is_critical:
