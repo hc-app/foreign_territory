@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dulrs2r5a3jk3"
-path="res://.godot/imported/tiles_level1.png-289519b63a4dc0d61725195b82a8e469.ctex"
+uid="uid://mp6kttfulxy4"
+path="res://.godot/imported/test.png-ce6795fd50bc2516f1a686c94cc7dc8a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/tilemap/tiles_level1.png"
-dest_files=["res://.godot/imported/tiles_level1.png-289519b63a4dc0d61725195b82a8e469.ctex"]
+source_file="res://assets/tilemap/test.png"
+dest_files=["res://.godot/imported/test.png-ce6795fd50bc2516f1a686c94cc7dc8a.ctex"]
 
 [params]
 
