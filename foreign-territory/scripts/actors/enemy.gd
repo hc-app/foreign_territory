@@ -3,6 +3,15 @@ class_name EnemyActor
 
 signal defeated(enemy: EnemyActor, xp_reward: int, tier: String)
 
+signal spawned_minion(minion: EnemyActor)
+
+# multipliers for enemy data
+const TIER_HEALTH := {"normal": 1.0, "elite": 3.0, "boss": 1.0}
+const TIER_DAMAGE := {"normal": 1.0, "elite": 1.5, "boss": 1.0}
+const TIER_SPEED := {"normal": 1.0, "elite": 1.15, "boss": 1.0}
+const TIER_SIZE := {"normal": 1.0, "elite": 1.3, "boss": 1.0}
+const TIER_XP := {"normal": 1.0, "elite": 4.0, "boss": 12.0}
+
 # select sprite scene by enemy type
 # enemies without an entry keep the placeholder circle
 const SPRITE_SCENES := {
@@ -61,6 +70,10 @@ var weak_point_time: float = 0.0
 var infection_time: float = 0.0
 var infection_dps: float = 0.0
 var _infection_tick: float = 0.5
+var data: EnemyData
+var damage_scalar: float = 1.0
+var body_radius: float = 14.0
+var _brain: EnemyBrain
 
 
 # Charger state machine.
@@ -104,22 +117,52 @@ func configure(kind: String, rank: String, floor_index: int, target: PlayerContr
 
 
 # creates the enemy's health and collision setup
+# creates the enemy's health and collision setup
 func _ready() -> void:
 	add_to_group("enemies")
 	collision_layer = 2
 	collision_mask = 4
+	var start_health := _apply_data() if data != null else _apply_legacy_stats()
 	var collision := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
-	circle.radius = 14.0 if tier == "normal" else (20.0 if tier == "elite" else 32.0)
+	circle.radius = body_radius
 	collision.shape = circle
 	add_child(collision)
-	if SPRITE_SCENES.has(enemy_type):
-		var sprite_scene := load(SPRITE_SCENES[enemy_type]) as PackedScene
-		if sprite_scene != null:
-			sprite = sprite_scene.instantiate() as AnimatedSprite2D
-			if sprite != null:
-				add_child(sprite)
-				sprite.play("idle")
+	health_component = HealthComponent.new()
+	add_child(health_component)
+	health_component.setup(start_health)
+	health_component.changed.connect(queue_redraw)
+	health_component.died.connect(_on_died)
+	armor_component = ArmorComponent.new()
+	add_child(armor_component)
+	var armor_amount := 0.0
+	if data != null and data.armor_fraction > 0.0:
+		armor_amount = start_health * data.armor_fraction
+	elif starts_armored:
+		armor_amount = start_health * (0.8 if tier == "normal" else 0.5)
+	if armor_amount > 0.0:
+		armor_component.setup(armor_amount)
+	armor_component.changed.connect(queue_redraw)
+	if data != null:
+		_brain = EnemyBrain.new()
+		add_child(_brain)
+		_brain.setup(self)
+
+
+# sets stats from EnemyData and returns starting health
+func _apply_data() -> float:
+	var scalar := EnemyConstants.get_level_scalar(floor_number, room_number)
+	body_radius = data.radius_px * float(TIER_SIZE.get(tier, 1.0))
+	damage_scalar = scalar * float(TIER_DAMAGE.get(tier, 1.0))
+	contact_damage = EnemyConstants.hearts_to_damage(data.contact_damage_hearts) * damage_scalar
+	move_speed = data.resolve_move_speed(floor_number, room_number, float(TIER_SPEED.get(tier, 1.0)))
+	xp_reward = data.resolve_xp(floor_number, float(TIER_XP.get(tier, 1.0)))
+	return data.resolve_health(floor_number, room_number, float(TIER_HEALTH.get(tier, 1.0)))
+
+
+# original stat block, kept for enemy ids that have no EnemyData yet
+func _apply_legacy_stats() -> float:
+	body_radius = 14.0 if tier == "normal" else (20.0 if tier == "elite" else 32.0)
 	var floor_depth := float(maxi(0, floor_number - 1))
 	var room_depth := float(maxi(0, room_number - 1))
 	var health_scale := pow(2.4, floor_depth) * pow(1.45, room_depth)
@@ -127,8 +170,6 @@ func _ready() -> void:
 	var damage_scale := pow(1.45, floor_depth) * pow(1.15, room_depth)
 	var start_health := 10.0 * health_scale
 	contact_damage = 1.0 * damage_scale
-	if enemy_kind == "sniper":
-		start_health *= 0.6
 	if tier == "elite":
 		start_health *= 6.0
 		contact_damage *= 1.4
@@ -145,20 +186,10 @@ func _ready() -> void:
 		xp_reward *= 4
 	elif tier == "boss":
 		xp_reward *= 12
-	health_component = HealthComponent.new()
-	add_child(health_component)
-	health_component.setup(start_health)
-	health_component.changed.connect(queue_redraw)
-	health_component.died.connect(_on_died)
-	armor_component = ArmorComponent.new()
-	add_child(armor_component)
-	if starts_armored:
-		var armor_amount := start_health * (0.8 if tier == "normal" else 0.5)
-		armor_component.setup(armor_amount)
-	armor_component.changed.connect(queue_redraw)
 	if enemy_kind == "ranged" or tier == "boss":
 		var initial_delay := 0.9 if tier == "normal" else 0.35
 		_attack_timer = maxf(0.15, initial_delay * pow(0.6, floor_depth))
+	return start_health
 
 
 # Counts living melee enemies chasing the player.
@@ -218,6 +249,15 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector2.ZERO
 		return
 	_pull_time = maxf(0.0, _pull_time - delta)
+	if _brain != null:
+		velocity = _brain.physics_update(delta)
+		if _pull_time > 0.0:
+			velocity += (_pull_target - global_position).normalized() * _pull_strength
+		move_and_slide()
+		var bounds := player.arena_bounds.grow(-body_radius)
+		position = position.clamp(bounds.position, bounds.end)
+		queue_redraw()
+		return
 	var to_player := player.global_position - global_position
 	var distance := to_player.length()
 	if sprite != null:
@@ -410,6 +450,9 @@ func _play_once(animation_name: String) -> void:
 
 # draws an enemy body, health bar, and type label with distinct elite and boss colors
 func _draw() -> void:
+	if _brain != null and _brain.is_hidden():
+		_brain.draw_overlay(self)
+		return
 	if not is_alive():
 		return
 	var color := Color(0.95, 0.45, 0.37)
@@ -433,6 +476,9 @@ func _draw() -> void:
 	if enemy_kind == "sniper" and _sniper_state == SniperState.AIM:
 		draw_line(Vector2.ZERO, _sniper_direction * SNIPER_RANGE, Color(1.0, 0.15, 0.15, 0.85), 2.0)
 	if sprite == null:
+		if data != null:
+			color = data.color if tier != "elite" else data.color.lerp(Color(0.78, 0.42, 0.95), 0.5)
+			radius = body_radius
 		draw_circle(Vector2.ZERO, radius, color)
 	elif tier != "normal":
 		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 32, color, 2.0)
@@ -459,6 +505,8 @@ func _draw() -> void:
 		draw_rect(Rect2(-22.0, -radius - 14.0, 44.0 * ratio, 5.0), Color(0.45, 1.0, 0.53))
 
 	_draw_type_label(radius)
+	if _brain != null:
+		_brain.draw_overlay(self)
 
 
 # draws the enemy name above its armor and health bars
@@ -468,6 +516,10 @@ func _draw_type_label(radius: float) -> void:
 		label_text = "Elite " + label_text
 	elif tier == "boss":
 		label_text = "Boss: " + label_text
+	if data != null and data.shows_boss_label:
+		label_text = "Boss: " + enemy_name
+	if _brain != null and OS.is_debug_build():
+		label_text += " [%s]" % _brain.get_state_name()
 	var font := ThemeDB.fallback_font
 	var font_size := 8
 	var text_width := font.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x
@@ -512,6 +564,8 @@ func take_damage(amount: float, is_critical: bool = false, attacker: PlayerContr
 	if not bool(GameData.setting("attacks", true)):
 		return
 	if amount <= 0.0 or not is_alive():
+		return
+	if _brain != null and _brain.is_hidden():
 		return
 	if (trigger_relics or direct_hit) and attacker != null and weak_point_time > 0.0:
 		amount *= 1.0 + weak_point_bonus
@@ -576,7 +630,7 @@ func _show_damage_feedback(amount: float, is_critical: bool) -> void:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.z_index = 20
 	get_parent().add_child(label)
-	var radius := 14.0 if tier == "normal" else (20.0 if tier == "elite" else 32.0)
+	var radius := body_radius
 	label.size = label.get_combined_minimum_size()
 	var label_bottom := -radius - 4.0
 	if armor_component != null and armor_component.armor > 0.0:
@@ -646,3 +700,11 @@ func _tick_infection(delta: float) -> void:
 	if infection_time <= 0.0:
 		infection_dps = 0.0
 		_infection_tick = 0.5
+
+# remove enemy without rewards or relics, efficiency perchance
+func despawn() -> void:
+	if not is_alive() or is_queued_for_deletion():
+		return
+	remove_from_group("enemies")
+	defeated.emit(self, 0, tier)
+	queue_free()
