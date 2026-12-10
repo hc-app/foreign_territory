@@ -80,11 +80,12 @@ func _process(delta: float) -> void:
 	if _enemies_to_spawn > 0:
 		_spawn_timer -= delta
 		if _spawn_timer <= 0.0:
-			for _index in range(mini(get_spawn_batch_size(), _enemies_to_spawn)):
-				if _alive_enemies >= maximum_alive_enemies: 
-					break  
-				_spawn_enemy()
-				_enemies_to_spawn -= 1
+			if _spawn_timer <= 0.0:
+				var batch := get_spawn_batch_size()
+				while batch > 0 and _enemies_to_spawn > 0:
+					_spawn_enemy()
+					_enemies_to_spawn -= 1
+					batch -= 1
 			_spawn_timer = get_spawn_delay()
 	elif _alive_enemies == 0:
 		room_is_cleared = true
@@ -128,6 +129,7 @@ func _start_room(preserve_enemies: bool = false) -> void:
 	_spawn_timer = 0.4 * spawn_pacing_multiplier
 	if not preserve_enemies:
 		_alive_enemies = 0
+		EnemyBrain.reset_tokens()
 	room_started.emit(floor_number, room_number)
 
 
@@ -154,8 +156,7 @@ func debug_advance_wave() -> void:
 	_start_endless_wave(true)
 	_spawn_timer = 0.0
 
-
-# spawns enemies from the current floor pool using room-provided positions
+# spawns one enemy or pack of a data type
 func _spawn_enemy() -> void:
 	var index := _enemies_to_spawn
 	var rank := "normal"
@@ -166,20 +167,32 @@ func _spawn_enemy() -> void:
 		rank = "elite"
 
 	var profile := GameCatalog.pick_enemy(floor_number, rank)
-	if GameData.custom_mode:
-		var kind: String = _custom_queue.pop_back()
-		rank = "boss" if kind == "boss" else "normal"
-		profile = GameCatalog.pick_enemy(floor_number, "boss") if kind == "boss" else {"id": kind, "name": kind.capitalize(), "kind": kind}
-	var enemy := EnemyActor.new()
-	enemy.configure(str(profile["kind"]), rank, floor_number, player, _wave_room, str(profile["id"]), str(profile["name"]))
-	enemy.starts_armored = rank == "boss" or (not GameData.custom_mode and ((rank == "elite" and randf() < 0.7) or randf() < armored_enemy_chance))
+	var data := EnemyRegistry.get_data(str(profile["id"]))
 	var spawn_position := player.global_position + Vector2.RIGHT.rotated(randf_range(0.0, TAU)) * 300.0
 	if world.has_method("get_enemy_spawn_position"):
 		spawn_position = world.call("get_enemy_spawn_position", player.global_position)
-	enemy.position = world.to_local(spawn_position)
-	world.add_child(enemy)
+	var pack := 1
+	if data != null and rank == "normal":
+		# leave the last spawn of a boss wave for the boss
+		var extra := mini(data.roll_pack_size() - 1, maxi(0, _enemies_to_spawn - (2 if boss_wave else 1)))
+		pack += extra
+		_enemies_to_spawn -= extra
+	for member in range(pack):
+		var enemy := EnemyActor.new()
+		enemy.data = data
+		enemy.configure(str(profile["kind"]), rank, floor_number, player, _wave_room, str(profile["id"]), str(profile["name"]))
+		enemy.starts_armored = rank == "boss" or (rank == "elite" and randf() < 0.7) or randf() < armored_enemy_chance
+		var offset := Vector2.ZERO
+		if member > 0:
+			offset = Vector2.RIGHT.rotated(randf_range(0.0, TAU)) * EnemyConstants.tiles_to_pixels(randf_range(0.6, 1.4))
+		enemy.position = world.to_local(spawn_position + offset)
+		_register_enemy(enemy)
+		world.add_child(enemy)
 
+# counts an enemy toward room clear, including minions it spawns later
+func _register_enemy(enemy: EnemyActor) -> void:
 	enemy.defeated.connect(_on_enemy_defeated)
+	enemy.spawned_minion.connect(_register_enemy)
 	_alive_enemies += 1
 
 
