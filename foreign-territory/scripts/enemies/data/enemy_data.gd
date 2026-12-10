@@ -31,6 +31,11 @@ enum MoveStyle { CHASE, KEEP_DISTANCE, REPOSITION, SNATCH, ORBIT, BURROW, STATIO
 # BURROW time underground
 @export_range(0.0, 10.0, 0.1) var burrow_time: float = 2.5
 
+@export_group("Combat")
+@export var contact_damage_hearts: float = 0.0
+@export var attacks: Array[AttackData] = []
+@export var boss_phases: Array[BossPhase] = []
+
 @export var boss_phases: Array[BossPhase] = []
 
 @export_group("Splitting")

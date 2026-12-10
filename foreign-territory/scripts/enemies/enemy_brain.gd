@@ -177,6 +177,7 @@ func _begin_windup(attack: AttackData, to_player: Vector2, reset_repeats: bool =
 # fires instant effects, begins active window
 func _start_attack() -> void:
 	_enter(State.ATTACK)
+	enemy._play_once("attack")
 	_attack_hit = false
 	_attack_start = enemy.global_position
 	_hazard_timer = 0.0
@@ -529,6 +530,8 @@ func _clear_decoys() -> void:
 # visuals
 # hides enemy from targeting collision and contact damage
 func _set_hidden(value: bool) -> void:
+	if enemy.sprite != null:
+		enemy.sprite.visible = not value
 	if _hidden == value:
 		return
 	_hidden = value

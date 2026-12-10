@@ -80,12 +80,13 @@ func _process(delta: float) -> void:
 	if _enemies_to_spawn > 0:
 		_spawn_timer -= delta
 		if _spawn_timer <= 0.0:
-			if _spawn_timer <= 0.0:
-				var batch := get_spawn_batch_size()
-				while batch > 0 and _enemies_to_spawn > 0:
-					_spawn_enemy()
-					_enemies_to_spawn -= 1
-					batch -= 1
+			var batch := get_spawn_batch_size()
+			while batch > 0 and _enemies_to_spawn > 0:
+				if _alive_enemies >= maximum_alive_enemies:
+					break
+				_spawn_enemy()
+				_enemies_to_spawn -= 1
+				batch -= 1
 			_spawn_timer = get_spawn_delay()
 	elif _alive_enemies == 0:
 		room_is_cleared = true
@@ -167,6 +168,11 @@ func _spawn_enemy() -> void:
 		rank = "elite"
 
 	var profile := GameCatalog.pick_enemy(floor_number, rank)
+	if GameData.custom_mode:
+		var kind: String = _custom_queue.pop_back()
+		rank = "boss" if kind == "boss" else "normal"
+		profile = GameCatalog.pick_enemy(floor_number, "boss") if kind == "boss" else {"id": kind, "name": kind.capitalize(), "kind": kind}
+
 	var data := EnemyRegistry.get_data(str(profile["id"]))
 	var spawn_position := player.global_position + Vector2.RIGHT.rotated(randf_range(0.0, TAU)) * 300.0
 	if world.has_method("get_enemy_spawn_position"):

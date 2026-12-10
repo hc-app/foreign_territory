@@ -128,6 +128,13 @@ func _ready() -> void:
 	circle.radius = body_radius
 	collision.shape = circle
 	add_child(collision)
+	if SPRITE_SCENES.has(enemy_type): # no more circles :D
+		var sprite_scene := load(SPRITE_SCENES[enemy_type]) as PackedScene
+		if sprite_scene != null:
+			sprite = sprite_scene.instantiate() as AnimatedSprite2D
+			if sprite != null:
+				add_child(sprite)
+				sprite.play("idle")
 	health_component = HealthComponent.new()
 	add_child(health_component)
 	health_component.setup(start_health)
@@ -170,6 +177,8 @@ func _apply_legacy_stats() -> float:
 	var damage_scale := pow(1.45, floor_depth) * pow(1.15, room_depth)
 	var start_health := 10.0 * health_scale
 	contact_damage = 1.0 * damage_scale
+	if enemy_kind == "sniper":
+		start_health *= 0.6
 	if tier == "elite":
 		start_health *= 6.0
 		contact_damage *= 1.4
@@ -316,6 +325,10 @@ func _physics_process(delta: float) -> void:
 				sprite.play("walk")
 			else:
 				sprite.play("idle")
+	if sprite != null:
+		sprite.flip_h = player.global_position.x < global_position.x
+	if _action_time <= 0.0:
+		sprite.play("walk" if velocity.length() > 1.0 else "idle")
 	queue_redraw()
 
 
@@ -654,8 +667,11 @@ func is_alive() -> bool:
 	return health_component != null and health_component.health > 0.0
 
 
-# reports the enemy's reward values, plays the death animation if it has a sprite, then removes it
+# reports enemy's reward values, plays the death animation if it has a sprite, then removes it
 func _on_died() -> void:
+	if _brain != null:
+		_brain.release_token()
+		modulate = Color.WHITE
 	remove_from_group("enemies")
 	if is_instance_valid(player) and player.relic_controller != null:
 		player.relic_controller.on_enemy_defeated(self)
