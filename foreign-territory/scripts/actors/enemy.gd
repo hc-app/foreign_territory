@@ -265,6 +265,10 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		var bounds := player.arena_bounds.grow(-body_radius)
 		position = position.clamp(bounds.position, bounds.end)
+		if sprite != null:
+			sprite.flip_h = player.global_position.x < global_position.x
+		if _action_time <= 0.0:
+			sprite.play("walk" if velocity.length() > 1.0 else "idle")
 		queue_redraw()
 		return
 	var to_player := player.global_position - global_position
@@ -325,10 +329,6 @@ func _physics_process(delta: float) -> void:
 				sprite.play("walk")
 			else:
 				sprite.play("idle")
-	if sprite != null:
-		sprite.flip_h = player.global_position.x < global_position.x
-	if _action_time <= 0.0:
-		sprite.play("walk" if velocity.length() > 1.0 else "idle")
 	queue_redraw()
 
 
@@ -559,18 +559,22 @@ func _fire_projectile(direction: Vector2, speed: float = 255.0, damage_multiplie
 	projectile.direction = direction
 	projectile.speed = speed
 	projectile.damage = contact_damage * damage_multiplier * (1.0 if tier == "normal" else 2.0)
-	if PROJECTILE_STYLES.has(enemy_type):
-		var style: Dictionary = PROJECTILE_STYLES[enemy_type]
-		projectile.sprite_texture = load(style["texture"])
-		projectile.sprite_frame_count = style["frames"]
-		projectile.sprite_fps = style["fps"]
-		projectile.impact_texture = load(style["impact"])
-		projectile.impact_frame_count = style["impact_frames"]
-		projectile.impact_fps = style["impact_fps"]
-		projectile.sprite_scale = style.get("scale", 1.0)
+	apply_projectile_style(projectile)
 	get_parent().add_child(projectile)
 	projectile.global_position = global_position + direction * 24.0
 
+# projectile art for enemy
+func apply_projectile_style(projectile: CombatProjectile) -> void:
+	if not PROJECTILE_STYLES.has(enemy_type):
+		return
+	var style: Dictionary = PROJECTILE_STYLES[enemy_type]
+	projectile.sprite_texture = load(style["texture"])
+	projectile.sprite_frame_count = style["frames"]
+	projectile.sprite_fps = style["fps"]
+	projectile.impact_texture = load(style["impact"])
+	projectile.impact_frame_count = style["impact_frames"]
+	projectile.impact_fps = style["impact_fps"]
+	projectile.sprite_scale = style.get("scale", 1.0)
 
 # applies damage, armor mitigation, and optional player relic effects
 func take_damage(amount: float, is_critical: bool = false, attacker: PlayerController = null, trigger_relics: bool = true, energy_hit: bool = false, direct_hit: bool = false) -> void:
