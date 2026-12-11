@@ -36,8 +36,6 @@ enum MoveStyle { CHASE, KEEP_DISTANCE, REPOSITION, SNATCH, ORBIT, BURROW, STATIO
 @export var attacks: Array[AttackData] = []
 @export var boss_phases: Array[BossPhase] = []
 
-@export var boss_phases: Array[BossPhase] = []
-
 @export_group("Splitting")
 # HP fractions in descending order
 @export var split_at: Array[float] = []

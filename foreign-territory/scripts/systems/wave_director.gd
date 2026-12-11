@@ -178,7 +178,7 @@ func _spawn_enemy() -> void:
 	if world.has_method("get_enemy_spawn_position"):
 		spawn_position = world.call("get_enemy_spawn_position", player.global_position)
 	var pack := 1
-	if data != null and rank == "normal":
+	if data != null and rank == "normal" and not GameData.custom_mode:
 		# leave the last spawn of a boss wave for the boss
 		var extra := mini(data.roll_pack_size() - 1, maxi(0, _enemies_to_spawn - (2 if boss_wave else 1)))
 		pack += extra
@@ -187,7 +187,7 @@ func _spawn_enemy() -> void:
 		var enemy := EnemyActor.new()
 		enemy.data = data
 		enemy.configure(str(profile["kind"]), rank, floor_number, player, _wave_room, str(profile["id"]), str(profile["name"]))
-		enemy.starts_armored = rank == "boss" or (rank == "elite" and randf() < 0.7) or randf() < armored_enemy_chance
+		enemy.starts_armored = rank == "boss" or (not GameData.custom_mode and ((rank == "elite" and randf() < 0.7) or randf() < armored_enemy_chance))
 		var offset := Vector2.ZERO
 		if member > 0:
 			offset = Vector2.RIGHT.rotated(randf_range(0.0, TAU)) * EnemyConstants.tiles_to_pixels(randf_range(0.6, 1.4))
