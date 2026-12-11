@@ -6,7 +6,7 @@ const PATHS := {
     # PLACEHOLDER FILES, make .tres loc
 	"feral_dog": "res://resources/characters/",
 	"archer": "res://resources/characters/",
-	"executioner": "res://resources/characters/",
+	"executioner": "res://resources/enemies/level_1/executioner.tres/",
 }
 
 static var _cache: Dictionary = {}

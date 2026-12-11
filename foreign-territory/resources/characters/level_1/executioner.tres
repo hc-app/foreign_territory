@@ -1,0 +1,66 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" uid="uid://4lj8kjmnstd8" path="res://scripts/enemies/data/enemy_data.gd" id="1_data"]
+[ext_resource type="Script" uid="uid://diky6wcowq53c" path="res://scripts/enemies/data/attack_data.gd" id="2_atk"]
+
+[sub_resource type="Resource" id="Resource_sweep"]
+script = ExtResource("2_atk")
+id = &"halberd_sweep"
+kind = 5
+range_min_tiles = 0.0
+range_max_tiles = 2.5
+windup = 0.6
+active = 0.15
+recover = 0.6
+cooldown = 2.5
+damage_hearts = 1.0
+uses_token = false
+radius_tiles = 2.5
+cone_deg = 120.0
+
+[sub_resource type="Resource" id="Resource_charge"]
+script = ExtResource("2_atk")
+id = &"executioner_charge"
+kind = 2
+range_min_tiles = 4.0
+range_max_tiles = 14.0
+windup = 0.8
+active = 2.0
+recover = 1.2
+cooldown = 7.0
+damage_hearts = 1.5
+uses_token = false
+speed_mult = 3.0
+max_distance_tiles = 14.0
+
+[sub_resource type="Resource" id="Resource_axes"]
+script = ExtResource("2_atk")
+id = &"axe_throw"
+kind = 1
+range_min_tiles = 3.0
+range_max_tiles = 12.0
+windup = 0.5
+active = 0.1
+recover = 0.4
+cooldown = 3.5
+damage_hearts = 0.5
+uses_token = false
+count = 3
+spread_deg = 30.0
+projectile_speed = 130.0
+lead_target = true
+
+[resource]
+script = ExtResource("1_data")
+id = &"executioner"
+display_name = "Executioner"
+color = Color(0.97, 0.25, 0.57, 1)
+radius_px = 26.0
+base_hits = 50.0
+move_style = 0
+move_speed = 92.0
+aggro_tiles = 40.0
+use_flank = false
+contact_damage_hearts = 0.5
+attacks = Array[ExtResource("2_atk")]([SubResource("Resource_sweep"), SubResource("Resource_charge"), SubResource("Resource_axes")])
+xp_reward = 5

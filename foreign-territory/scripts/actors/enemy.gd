@@ -296,8 +296,8 @@ func _physics_process(delta: float) -> void:
 		position = position.clamp(bounds.position, bounds.end)
 		if sprite != null:
 			sprite.flip_h = player.global_position.x < global_position.x
-		if _action_time <= 0.0:
-			sprite.play("walk" if velocity.length() > 1.0 else "idle")
+			if _action_time <= 0.0:
+				sprite.play("walk" if velocity.length() > 1.0 else "idle")
 		queue_redraw()
 		return
 	var to_player := player.global_position - global_position
