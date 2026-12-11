@@ -9,7 +9,32 @@ const SPRITE_SCENES := {
 	"feral_dog": "res://scenes/actors/feral_dog.tscn",
 	"archer": "res://scenes/actors/archer.tscn",
 	"irradiated_dog": "res://scenes/actors/feral_dog.tscn",
-	"irradiated_archer": "res://scenes/actors/archer.tscn"
+	"irradiated_archer": "res://scenes/actors/archer.tscn",
+	"executioner": "res://scenes/actors/executioner.tscn",
+	"charger": "res://scenes/actors/charger.tscn",
+	"rat": "res://scenes/actors/rat.tscn",
+	"rat_king": "res://scenes/actors/rat.tscn", 
+}
+
+# shadow per enemy type: [down, half width, half height] in pixels
+const SHADOWS := {
+	"feral_dog": [12, 10, 3],
+	"irradiated_dog": [8, 10, 2],
+	"archer": [8, 10, 3],
+	"irradiated_archer": [11, 7, 3],
+	"charger": [22, 11, 5],
+	"executioner": [20, 14, 4],
+}
+
+# extra size for specific enemy types 
+const SPRITE_SCALES := {
+	"rat_king": 2.5,
+}
+
+# seconds before an enemy can play its hurt animation again
+const HURT_COOLDOWNS := {
+	"executioner": 2.0,
+	"melee": 1.0,
 }
 
 # projectile art per enemy type; enemies without an entry fire the placeholder circle
@@ -22,7 +47,7 @@ const PROJECTILE_STYLES := {
 		"impact_frames": 8,
 		"impact_fps": 16.0,
 	},
-	"groundskeeper": {
+	"executioner": {
 		"texture": "res://assets/projectiles/Throwing_Axe_Steel_16_Right.png",
 		"frames": 8,
 		"fps": 25.0,
@@ -32,7 +57,10 @@ const PROJECTILE_STYLES := {
 		"scale": 2.0,
 	},
 }
-
+var _hurt_cooldown: float = 0.0
+const THROW_FRAMES := {"executioner": 3}  # attack frame to release executioner projectile
+const ELITE_SCALE := 1.5
+var _pending_shot: bool = false  # waiting for the throw frame
 var tier: String = "normal"
 var enemy_kind: String = "melee"
 var enemy_type: String = "melee"
@@ -120,6 +148,9 @@ func _ready() -> void:
 			if sprite != null:
 				add_child(sprite)
 				sprite.play("idle")
+				sprite.frame_changed.connect(_on_sprite_frame_changed) 
+				if tier == "elite":
+						sprite.scale *= ELITE_SCALE
 	var floor_depth := float(maxi(0, floor_number - 1))
 	var room_depth := float(maxi(0, room_number - 1))
 	var health_scale := pow(2.4, floor_depth) * pow(1.45, room_depth)
@@ -211,6 +242,7 @@ func _get_predictive_direction(projectile_speed: float = 255.0, aim_delay: float
 func _physics_process(delta: float) -> void:
 	_crit_flash_time = maxf(0.0, _crit_flash_time - delta)
 	_action_time = maxf(0.0, _action_time - delta)
+	_hurt_cooldown = maxf(0.0, _hurt_cooldown - delta)
 	_tick_burn(delta)
 	_tick_infection(delta)
 	weak_point_time = maxf(0.0, weak_point_time - delta)
@@ -256,13 +288,12 @@ func _physics_process(delta: float) -> void:
 	if _attack_timer <= 0.0:
 		if enemy_kind == "ranged" or tier == "boss":
 			if distance <= 370.0:
-				if bool(GameData.setting("predict", GameData.is_hard_mode())):
-					# Hard: predict where the player is moving.
-					_fire_projectile(_get_predictive_direction())
-				else:
-					# Easy: original aiming behavior.
-					_fire_projectile(to_player.normalized())
-				_play_once("attack")
+				if distance <= 370.0:
+					if THROW_FRAMES.has(enemy_type) and sprite != null:  # wait for the throw frame
+						_pending_shot = true
+					else:
+						_shoot_at_player()  # other enemies still fire right away
+					_play_once("attack")
 				var base_cooldown := 1.7 if tier == "normal" else (0.9 if tier == "elite" else 0.7)
 				_attack_timer = maxf(0.35, base_cooldown * pow(0.82, float(floor_number - 1)))
 		elif distance <= 35.0:
@@ -277,6 +308,21 @@ func _physics_process(delta: float) -> void:
 			else:
 				sprite.play("idle")
 	queue_redraw()
+
+
+func _shoot_at_player() -> void:
+	if player == null or not is_alive():
+		return
+	if bool(GameData.setting("predict", GameData.is_hard_mode())):
+		_fire_projectile(_get_predictive_direction())
+	else:
+		_fire_projectile((player.global_position - global_position).normalized())
+
+
+func _on_sprite_frame_changed() -> void:
+	if _pending_shot and sprite.animation == "attack" and sprite.frame == THROW_FRAMES.get(enemy_type, -1):
+		_pending_shot = false
+		_shoot_at_player()
 
 
 # Runs charger movement separately from regular melee/ranged AI.
@@ -362,6 +408,23 @@ func _process_charger(delta: float, to_player: Vector2, distance: float) -> void
 		if closest.distance_to(player.global_position) <= CHARGER_HIT_RADIUS:
 			player.take_damage(contact_damage * 2.0)
 			_charge_hit_player = true
+	if sprite != null and _action_time <= 0.0:  # animate each charger state
+		var facing := _charge_direction.x if _charger_state == ChargerState.CHARGE else to_player.x
+		sprite.flip_h = facing < 0.0
+		match _charger_state:
+			ChargerState.PREPARE:
+				_play_if_exists("prepare", "idle")
+			ChargerState.CHARGE:
+				_play_if_exists("charge", "walk")
+			ChargerState.RECOVER:
+				_play_if_exists("recover", "idle")
+			_:
+				sprite.play("walk" if velocity.length() > 1.0 else "idle")
+
+
+
+func _play_if_exists(animation_name: String, fallback: String) -> void:
+	sprite.play(animation_name if sprite.sprite_frames.has_animation(animation_name) else fallback)
 
 
 # Snipers lock their aim before firing, giving the player time to dodge.
@@ -426,6 +489,12 @@ func _draw() -> void:
 	elif tier == "boss":
 		color = Color(0.97, 0.25, 0.57)
 		radius = 32.0
+	if SHADOWS.has(enemy_type):  # hand-tuned shadow for this enemy type
+		var s: Array = SHADOWS[enemy_type]
+		var grow := ELITE_SCALE if tier == "elite" else 1.0  # NEW: bigger shadow for elites
+		_draw_pixel_shadow(Vector2(0, round(s[0] * grow)), int(s[1] * grow), int(s[2] * grow))
+	else:  # everyone else: shadow based on size
+		_draw_pixel_shadow(Vector2(0, round(radius * 0.5)), int(radius * 0.7), int(radius * 0.2) + 1)
 	if enemy_kind == "charger" and _charger_state == ChargerState.PREPARE:
 		color = Color(1.0, 0.8, 0.2)
 	if enemy_kind == "charger" and _charger_state == ChargerState.CHARGE:
@@ -459,6 +528,13 @@ func _draw() -> void:
 		draw_rect(Rect2(-22.0, -radius - 14.0, 44.0 * ratio, 5.0), Color(0.45, 1.0, 0.53))
 
 	_draw_type_label(radius)
+
+
+func _draw_pixel_shadow(center: Vector2, half_width: int, half_height: int) -> void:
+	for y in range(-half_height, half_height + 1):
+		var row := float(y) / float(half_height)
+		var half := int(round(half_width * sqrt(maxf(0.0, 1.0 - row * row))))
+		draw_rect(Rect2(round(center.x) - half, round(center.y) + y, half * 2, 1), Color(0, 0, 0, 0.3))
 
 
 # draws the enemy name above its armor and health bars
@@ -524,8 +600,10 @@ func take_damage(amount: float, is_critical: bool = false, attacker: PlayerContr
 		remaining = armor_component.absorb_damage(amount, armor_multiplier)
 	_show_damage_feedback(remaining, is_critical)
 	health_component.take_damage(remaining)
-	if is_alive():
+	var attacking := sprite != null and sprite.animation == "attack" and _action_time > 0.0  # don't interrupt attacks
+	if is_alive() and _hurt_cooldown <= 0.0 and not attacking: 
 		_play_once("hurt")
+		_hurt_cooldown = HURT_COOLDOWNS.get(enemy_type, HURT_COOLDOWNS.get(enemy_kind, 0.0))
 	if not is_alive() and energy_hit and attacker != null and attacker.relic_controller != null:
 		attacker.relic_controller.on_energy_kill(global_position)
 	if trigger_relics and attacker != null and attacker.relic_controller != null:

@@ -231,6 +231,8 @@ animations = [{
 }]
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" unique_id=1807952299]
+scale = Vector2(-1, 1)
 sprite_frames = SubResource("SpriteFrames_eibgy")
 animation = &"attack"
-frame_progress = 0.5329211
+frame = 1
+frame_progress = 0.20477135
