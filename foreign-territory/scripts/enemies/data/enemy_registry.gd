@@ -5,7 +5,7 @@ class_name EnemyRegistry
 const PATHS := {
     # PLACEHOLDER FILES, make .tres loc
 	"feral_dog": "res://resources/characters/",
-	"mailbot": "res://resources/characters/",
+	"archer": "res://resources/characters/",
 	"groundskeeper": "res://resources/characters/",
 }
 

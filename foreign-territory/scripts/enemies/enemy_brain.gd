@@ -317,6 +317,7 @@ func _aim_direction(attack: AttackData) -> Vector2:
 
 # fire current atk projectiles across spread
 func _fire_volley() -> void:
+	AudioManager.play_sfx("enemy_shoot", -10.0, true)
 	var count := maxi(1, current.count)
 	var spread := deg_to_rad(current.spread_deg)
 	for i in range(count):
@@ -329,6 +330,7 @@ func _fire_volley() -> void:
 		projectile.speed = current.projectile_speed
 		projectile.damage = current.resolve_damage(enemy.damage_scalar)
 		projectile.lifetime = 6.0
+		enemy.apply_projectile_style(projectile)
 		enemy.get_parent().add_child(projectile)
 		projectile.global_position = enemy.global_position + direction * (enemy.body_radius + 8.0)
 
