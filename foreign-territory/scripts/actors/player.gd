@@ -57,6 +57,7 @@ func _ready() -> void:
 	var box := RectangleShape2D.new()
 	box.size = Vector2(14, 16)
 	collision.shape = box
+	collision.position = Vector2(0, 2)
 	add_child(collision)
 
 	sprite = SPRITE_SCENE.instantiate() as AnimatedSprite2D
@@ -144,6 +145,7 @@ func _get_animation_length(animation_name: String) -> float:
 
 # draws the equipped aura, shield strength, and damage flash ring around the sprite
 func _draw() -> void:
+	_draw_pixel_shadow(Vector2(0, 11), 8, 3.5) 
 	if relic_controller != null and relic_controller.relic_ids.has("aura"):
 		var radius := (88.0 + 10.0 * float(relic_controller.get_level("aura") - 1)) * area_radius
 		draw_circle(Vector2.ZERO, radius, Color(0.35, 0.95, 0.4, 0.08))
@@ -161,6 +163,14 @@ func _draw() -> void:
 	if _damage_flash_time > 0.0:
 		var strength := clampf(_damage_flash_time / DAMAGE_FLASH_DURATION, 0.0, 1.0)
 		draw_arc(Vector2.ZERO, 32.0, 0.0, TAU, 48, Color(_damage_flash_color, strength), 3.0)
+
+
+func _draw_pixel_shadow(center: Vector2, half_width: int, half_height: int) -> void:
+	for y in range(-half_height, half_height + 1):
+		var row := float(y) / float(half_height)
+		var half := int(round(half_width * sqrt(maxf(0.0, 1.0 - row * row))))
+		draw_rect(Rect2(round(center.x) - half, round(center.y) + y, half * 2, 1), Color(0, 0, 0, 0.3))
+
 
 
 # tries to spend one dash charge and trigger dash relics

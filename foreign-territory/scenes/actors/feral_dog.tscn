@@ -179,5 +179,4 @@ animations = [{
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" unique_id=409141727]
 sprite_frames = SubResource("SpriteFrames_35q17")
-animation = &"hurt"
-frame_progress = 0.18347755
+animation = &"attack"
