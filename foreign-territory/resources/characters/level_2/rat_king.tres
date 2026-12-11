@@ -1,0 +1,83 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" uid="uid://4lj8kjmnstd8" path="res://scripts/enemies/data/enemy_data.gd" id="1_data"]
+[ext_resource type="Script" uid="uid://diky6wcowq53c" path="res://scripts/enemies/data/attack_data.gd" id="2_atk"]
+
+[sub_resource type="Resource" id="Resource_rat_nip"]
+script = ExtResource("2_atk")
+id = &"rat_nip"
+kind = 0
+range_min_tiles = 0.0
+range_max_tiles = 1.5
+windup = 0.25
+active = 0.2
+recover = 0.35
+cooldown = 2.0
+damage_hearts = 0.5
+uses_token = false
+speed_mult = 1.6
+
+[sub_resource type="Resource" id="Resource_swarm_rat"]
+script = ExtResource("1_data")
+id = &"rat"
+display_name = "Rat"
+color = Color(0.55, 0.5, 0.45, 1)
+radius_px = 9.0
+base_hits = 1.0
+move_style = 0
+move_speed = 125.0
+aggro_tiles = 40.0
+use_flank = true
+contact_damage_hearts = 0.5
+attacks = Array[ExtResource("2_atk")]([SubResource("Resource_rat_nip")])
+separation_radius_tiles = 0.6
+xp_reward = 1
+
+[sub_resource type="Resource" id="Resource_pounce"]
+script = ExtResource("2_atk")
+id = &"king_pounce"
+kind = 0
+range_min_tiles = 1.5
+range_max_tiles = 3.5
+windup = 0.5
+active = 0.35
+recover = 0.7
+cooldown = 3.0
+damage_hearts = 1.0
+uses_token = false
+speed_mult = 2.2
+
+[sub_resource type="Resource" id="Resource_tail_whip"]
+script = ExtResource("2_atk")
+id = &"tail_whip"
+kind = 5
+range_min_tiles = 0.0
+range_max_tiles = 2.0
+windup = 0.6
+active = 0.15
+recover = 0.6
+cooldown = 4.0
+damage_hearts = 1.0
+uses_token = false
+radius_tiles = 2.25
+cone_deg = 360.0
+
+[resource]
+script = ExtResource("1_data")
+id = &"rat_king"
+display_name = "Rat King"
+color = Color(0.45, 0.38, 0.32, 1)
+radius_px = 30.0
+base_hits = 45.0
+move_style = 0
+move_speed = 95.0
+aggro_tiles = 40.0
+use_flank = false
+contact_damage_hearts = 0.5
+attacks = Array[ExtResource("2_atk")]([SubResource("Resource_tail_whip"), SubResource("Resource_pounce")])
+split_at = Array[float]([0.66, 0.33])
+split_into = SubResource("Resource_swarm_rat")
+split_count = 4
+speed_gain_per_split = 0.15
+dies_after_last_split = false
+xp_reward = 6

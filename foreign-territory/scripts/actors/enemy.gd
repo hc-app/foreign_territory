@@ -162,6 +162,7 @@ func _ready() -> void:
 			sprite = sprite_scene.instantiate() as AnimatedSprite2D
 			if sprite != null:
 				add_child(sprite)
+				sprite.scale *= float(SPRITE_SCALES.get(enemy_type, 1.0))
 				sprite.play("idle")
 	health_component = HealthComponent.new()
 	add_child(health_component)
