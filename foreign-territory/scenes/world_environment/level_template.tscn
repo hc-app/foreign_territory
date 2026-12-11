@@ -112,7 +112,7 @@ texture = ExtResource("4_4ep3l")
 physics_layer_0/collision_layer = 4
 sources/0 = SubResource("TileSetAtlasSource_ykjp3")
 
-[node name="LevelTemplate" type="Node2D" unique_id=580886146]
+[node name="LevelTemplate2" type="Node2D" unique_id=580886146]
 script = ExtResource("1_level")
 room_bounds = Rect2(-240, -160, 560, 320)
 
