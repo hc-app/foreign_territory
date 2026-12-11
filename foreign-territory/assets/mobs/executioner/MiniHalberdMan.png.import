@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://mp6kttfulxy4"
-path="res://.godot/imported/test.png-ce6795fd50bc2516f1a686c94cc7dc8a.ctex"
+uid="uid://bytwp4hs7vtgr"
+path="res://.godot/imported/MiniHalberdMan.png-bbfe981ec24b0f10528cfc390bcd83f0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/tilemap/test.png"
-dest_files=["res://.godot/imported/test.png-ce6795fd50bc2516f1a686c94cc7dc8a.ctex"]
+source_file="res://assets/mobs/executioner/MiniHalberdMan.png"
+dest_files=["res://.godot/imported/MiniHalberdMan.png-bbfe981ec24b0f10528cfc390bcd83f0.ctex"]
 
 [params]
 

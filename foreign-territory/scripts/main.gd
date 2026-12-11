@@ -203,8 +203,8 @@ func _load_room(room_index: int, exit_position: Vector2 = Vector2.ZERO, exit_dir
 				player.position = placement
 	else:
 		player.reparent(next_world, true)
-		var spawn := next_world.get_node_or_null("PlayerSpawn") as Node2D  # NEW: use the room's PlayerSpawn marker
-		player.position = spawn.position if spawn != null else entry_position  # CHANGED
+		var spawn := next_world.get_node_or_null("PlayerSpawn") as Node2D  
+		player.position = spawn.position if spawn != null else entry_position  
 	if next_world.has_method("get_room_bounds"):
 		var bounds = next_world.call("get_room_bounds")
 		if bounds is Rect2:

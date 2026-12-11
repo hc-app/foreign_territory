@@ -11,11 +11,11 @@ const ENEMY_POOLS = [
 			{"id": "feral_dog", "name": "Feral Dog", "kind": "melee"},
 			{"id": "archer", "name": "Archer", "kind": "ranged"},
 		],
-		"boss": {"id": "groundskeeper", "name": "Groundskeeper", "kind": "ranged"},
+		"boss": {"id": "executioner", "name": "Executioner", "kind": "ranged"},
 	},
 	{
 		"normal": [
-			{"id": "raccoon", "name": "Raccoon", "kind": "melee"},
+			{"id": "rat", "name": "Rat", "kind": "melee"},
 			{"id": "downtown_thief", "name": "Downtown Thief", "kind": "ranged"},
 		],
 		"boss": {"id": "rat_king", "name": "Rat King", "kind": "ranged"},

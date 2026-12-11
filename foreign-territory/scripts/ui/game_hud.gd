@@ -10,7 +10,7 @@ signal menu_requested
 const HEART_TEXTURE := preload("res://assets/UI/receptable/Heart.png")  
 const HEALTH_PER_HEART := 1
 const UI_PIXEL_SCALE := 4
-const OVERLAY_ZOOM := 1
+const OVERLAY_ZOOM := 1.7
 const HUD_ZOOM := 3
 
 var player: PlayerController
@@ -134,9 +134,9 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if player != null and progression != null and director != null and is_instance_valid(player):
 		var health := player.health_component
-		_update_hearts(health.health, health.max_health)  # NEW
-		_xp_bar.max_value = progression.experience_required()  # NEW
-		_xp_bar.value = progression.experience  # NEW
+		_update_hearts(health.health, health.max_health)  
+		_xp_bar.max_value = progression.experience_required()  
+		_xp_bar.value = progression.experience
 
 		_status.text = "Shield %.1f  Damage %.1f" % [
 			health.total_shield(), player.attack_damage
@@ -250,7 +250,7 @@ func show_reward(kind: String, options: Array[Dictionary]) -> void:
 		var card_heading := heading if not heading.is_empty() else "STAT UPGRADE"
 		if index < 9:
 			card_heading = "[%d] %s" % [index + 1, card_heading]
-		_add_card_label(content, card_heading, GameCatalog.archetype_color(archetype), 27)
+		_add_card_label(content, card_heading, GameCatalog.archetype_color(archetype), 18)
 		var icon_placeholder := ColorRect.new()
 		icon_placeholder.color = Color(0.23, 0.28, 0.35, 0.7)
 		icon_placeholder.custom_minimum_size = Vector2(76.0, 76.0)
@@ -258,8 +258,8 @@ func show_reward(kind: String, options: Array[Dictionary]) -> void:
 		icon_placeholder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		content.add_child(icon_placeholder)
 		_add_card_label(content, str(rarity_entry.get("name", "Common")), color, 27)
-		_add_card_label(content, str(entry["name"]), color, 19)
-		_add_card_label(content, str(entry["description"]), Color(0.9, 0.92, 0.96), 27)
+		_add_card_label(content, str(entry["name"]), color, 27)
+		_add_card_label(content, str(entry["description"]), Color(0.9, 0.92, 0.96), 18)
 		if not archetype.is_empty():
 			_add_card_label(content, "%s +1 rank" % archetype, GameCatalog.archetype_color(archetype), 15)
 	var reroll := Button.new()
