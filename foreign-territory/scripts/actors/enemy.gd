@@ -587,6 +587,11 @@ func _draw() -> void:
 	if _brain != null:
 		_brain.draw_overlay(self)
 
+func _draw_pixel_shadow(center: Vector2, half_width: int, half_height: int) -> void:
+	for y in range(-half_height, half_height + 1):
+		var row := float(y) / float(half_height)
+		var half := int(round(half_width * sqrt(maxf(0.0, 1.0 - row * row))))
+		draw_rect(Rect2(round(center.x) - half, round(center.y) + y, half * 2, 1), Color(0, 0, 0, 0.3))
 
 # draws the enemy name above its armor and health bars
 func _draw_type_label(radius: float) -> void:
